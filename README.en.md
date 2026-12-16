@@ -10,7 +10,7 @@
 [**简体中文**](./README.md) · **English** · [**日本語**](./README.ja.md)
 
 [![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--5-2563EB)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--6-2563EB)](./CHANGELOG.md)
 [![Radix-Embedded3](https://img.shields.io/badge/Radix--Embedded3-Released_(RTL_%2B_TRM)-059669)](./cores/radix-embedded3/)
 [![Upstream ISA](https://img.shields.io/badge/ISA_Spec-Leg_v7-16A34A)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.en.md)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](./LICENSE)
@@ -59,5 +59,5 @@ This repository hosts the **native, clean-room processor hardware IP cores** of 
 | Core | Post-Route `xc7z020-2` Utilization | Post-Route Timing | Physical FPGA JTAG Test | OS & Lockstep Stress Verification | RTL Merge |
 | :---: | :--- | :---: | :---: | :--- | :---: |
 | **[`Radix-Embedded3`](./cores/radix-embedded3/)** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **PASSED** (`0xE303CAFE` & `0x50415353`) | **8.89M live silicon cycles of unmodified FreeRTOS V11.1.0 (`14/14` PASS, `0.724` IPC, `0` HardFault)** + 100% QEMU 11.1.0 NVIC lockstep | **Released ([`cores/radix-embedded3`](./cores/radix-embedded3/))** |
-| **`Radix-RT4`** | `22,002` Slice LUT (`41.36%`) · `2,819` FF · `10` DSP | `WNS +18.24 ns` | **PASSED** (`0xA704CAFE`) | 7-mode nested `FIQ`, 8-region MPU fault/recovery, CoreMark (`A32`/`T32`) & `FIQ` WCET running | Pending sign-off |
+| **`Radix-RT4`** | `22,002` Slice LUT (`41.36%`) · `2,819` FF · `10` DSP | `WNS +18.24 ns` | **PASSED** (`0xA704CAFE`) | **All 4 Gates PASSED**: 7-mode `2,865` nested `FIQ` 0-crosstalk · 8-region MPU `9/9` · **CoreMark `3.92`/`3.74` CM/MHz (`A32`/`T32`)** · Unmodified FreeRTOS `ARM_CRx` A32/T32 PASS · `10,511` `FIQ` latency `1–10` cyc | Pending sign-off |
 | **`Radix-Max9`** | `51,549` Slice LUT (`96.90%`) · `10,023` FF · `12` DSP | `WNS +18.01 ns` | **PASSED** (`0xA909CAFE`, **`1.918 IPC`**) | QEMU 11.1.0 `cortex-a9` MMU+COW 227/227 PASS; Zynq `S_AXI_HP0` 64MB DDR3 Linux VMM + `/init` + COW + Lazy VFP PASS (`0x4C4E5839`) | Pending sign-off |

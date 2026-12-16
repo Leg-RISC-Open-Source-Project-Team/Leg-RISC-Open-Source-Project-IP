@@ -4,6 +4,12 @@
 
 ---
 
+## [`Leg2026-6`] — 2026-12-17
+
+- 更新 **`Radix-RT4`** 四关硬实体验收全部通过数据：7 模式分组寄存器 `2,865` 次异步 `FIQ` 嵌套零串扰、CP15 8 区 `PMSAv7` MPU 正反向故障与恢复 `9/9` 通过、官方 CoreMark `A32` **`3.9183 CoreMark/MHz`** / `T32` **`3.7447 CoreMark/MHz`**（CRC 验证通过）、未修改 FreeRTOS V11.1.0 `GCC/ARM_CRx_No_GIC` (`-marm` 内核 + `-mthumb` 任务) 通过、`10,511` 次 `FIQ` 响应延迟 `1~10` 拍。
+
+---
+
 ## [`Leg2026-5`] — 2026-12-17
 
 - 更新 **`Radix-Max9`** Mizar Z7 (`xc7z020clg400-2`) 物理硅片 JTAG 实测通过（`51,549` Slice LUT `96.90%`，`WNS +18.011 ns`，`0xA909CAFE`，实板硬件计数器 **`1.918 IPC`**）及 Zynq `S_AXI_HP0` 64MB DDR3 Linux 内核级虚拟内存与用户态 `/init` 闭环通过（`0x4C4E5839`）看板数据。

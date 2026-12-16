@@ -10,7 +10,7 @@
 **简体中文** · [**English**](./README.en.md) · [**日本語**](./README.ja.md)
 
 [![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--5-2563EB)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--6-2563EB)](./CHANGELOG.md)
 [![Radix-Embedded3](https://img.shields.io/badge/Radix--Embedded3-Released_(RTL_%2B_TRM)-059669)](./cores/radix-embedded3/)
 [![Upstream ISA](https://img.shields.io/badge/ISA_Spec-Leg_v7-16A34A)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](./LICENSE)
@@ -45,8 +45,8 @@
 ```mermaid
 flowchart TD
     ISA["上游规范：Leg-RISC-Open-Source-Project-ISA<br/>(PATENT_EPOCH = 2026)"] --> E3["Radix-Embedded3 (已开源发布)<br/>Legv7Embedded · 3 级哈佛 MCU 核"]
-    ISA --> R4["Radix-RT4 (验收中)<br/>Legv7RT · 顺序双发射硬实时核"]
-    ISA --> M9["Radix-Max9 (验收中)<br/>Legv7Max · 乱序双发射应用处理器核"]
+    ISA --> R4["Radix-RT4 (四关验收全过)<br/>Legv7RT · 顺序双发射硬实时核"]
+    ISA --> M9["Radix-Max9 (实板+Linux VMM全过)<br/>Legv7Max · 乱序双发射应用处理器核"]
 ```
 
 | 指标维度 | [`Radix-Embedded3`](./cores/radix-embedded3/) | `Radix-RT4` | `Radix-Max9` |
@@ -67,7 +67,7 @@ flowchart TD
 | IP 核 | `xc7z020-2` 资源占用（单核实测） | 布线后时序 | 物理 FPGA 实板 JTAG 验证 | 系统软件与锁步压力验收 | RTL 合入状态 |
 | :---: | :--- | :---: | :---: | :--- | :---: |
 | **[`Radix-Embedded3`](./cores/radix-embedded3/)** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **已通过** (`0xE303CAFE` & `0x50415353`) | **实板运行未修改版 FreeRTOS V11.1.0 超 888.69 万拍 14/14 零故障通过** (`0.724` OS IPC) + QEMU 11.1.0 NVIC 锁步 100% 一致 | **已开源发布 ([`cores/radix-embedded3`](./cores/radix-embedded3/))** |
-| **`Radix-RT4`** | `22,002` Slice LUT (`41.36%`) · `2,819` FF · `10` DSP | `WNS +18.24 ns` | **已通过** (`0xA704CAFE`) | 7 模式嵌套 `FIQ`、8 区 MPU 正反向踩雷、CoreMark (`A32`/`T32`) 与 `FIQ` WCET 验收中 | 待签收推入 |
+| **`Radix-RT4`** | `22,002` Slice LUT (`41.36%`) · `2,819` FF · `10` DSP | `WNS +18.24 ns` | **已通过** (`0xA704CAFE`) | **四关全通过**：7 模式 `2,865` 次 `FIQ` 嵌套零串扰 · 8 区 MPU `9/9` · **CoreMark `3.92`/`3.74` CM/MHz (`A32`/`T32`)** · 未修改 FreeRTOS `ARM_CRx` 混编通过 · `10,511` 次 `FIQ` 响应 `1~10` 拍 | 待签收推入 |
 | **`Radix-Max9`** | `51,549` Slice LUT (`96.90%`) · `10,023` FF · `12` DSP | `WNS +18.01 ns` | **已通过** (`0xA909CAFE`, **`1.918 IPC`**) | QEMU `cortex-a9` 二级 MMU/COW 227 步零偏离通过；Zynq `S_AXI_HP0` 64MB DDR3 Linux VMM + `/init` 用户态 + COW + 惰性 VFP 验收通过 (`0x4C4E5839`) | 待签收推入 |
 
 > 下阶段扩展目标平台：**Intel Arria 10 GX 1150 (`10AX115H`)**（`427,200` ALMs / `1,518` 原生硬核 FP32 DSP，支持单芯片部署 `4×Radix-Max9 SMP + 2×Radix-RT4 + 1×Radix-Embedded3` 完整异构集群）。
@@ -78,6 +78,7 @@ flowchart TD
 
 | 版本 / 提交标识 | 日期 | 说明 |
 | :---: | :---: | :--- |
+| **`Leg2026-6`** | 2026-12-17 | 更新 `Radix-RT4` 四关硬实体验收全部通过（`3.9183` / `3.7447` CoreMark/MHz、未修改 FreeRTOS `ARM_CRx_No_GIC` 混编、8 区 MPU `9/9`、`FIQ` WCET `1~10` 拍）看板 |
 | **`Leg2026-5`** | 2026-12-17 | 更新 `Radix-Max9` Mizar Z7 (`xc7z020-2`) 物理硅片 JTAG 验收通过 (`0xA909CAFE`, `1.918 IPC`, `WNS +18.011 ns`) 与 Zynq `S_AXI_HP0` Linux VMM 验收看板 |
 | **`Leg2026-4`** | 2026-12-17 | **确立处理器核心家族统一品牌 `Leg Radix`（`Radix-Embedded3` · `Radix-RT4` · `Radix-Max9`），升级目录 `cores/radix-embedded3/`、`radix_embedded3_core.sv` 与三语技术手册** |
 | **`Leg2026-3`** | 2026-12-17 | **正式发布 `Radix-Embedded3` 处理器 IP 核 RTL、FreeRTOS 参考 MCU SoC、自检测试台、Mizar Z7 实板脚本及中/英/日《Radix-Embedded3 技术参考手册 (TRM)》** |

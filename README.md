@@ -2,7 +2,7 @@
 
 <img src="./assets/leg-risc-logo.jpg" width="200" alt="Leg RISC Open Source Project Logo" />
 
-# Leg RISC Open Source Project — Leg Radix & Leg11 Processor IP Cores
+# Leg RISC Open Source Project — Leg Radix Processor & Interconnect IP Cores
 
 ### 原生净室（Clean-Room）多核互联、Leg v7 / Leg v6 全系处理器 IP 核与 SoC 验证平台
 *Vendor-Neutral SystemVerilog-2012 Processor & Multi-Core Interconnect IP Portfolio*
@@ -13,7 +13,7 @@
 [![Release](https://img.shields.io/badge/Release-Leg2026--10-2563EB)](./CHANGELOG.md)
 [![LegFabric-MC](https://img.shields.io/badge/LegFabric--MC-2..8_Core_Interconnect-0284C7)](./cores/leg-fabric-mc/)
 [![Leg v7 Cores](https://img.shields.io/badge/Leg_v7-Embedded3_%7C_RT4_%7C_Max9-059669)](./cores/radix-max9/)
-[![Leg v6 Cores](https://img.shields.io/badge/Leg_v6_(v7--Compat)-Embedded0_%7C_Embedded0Plus_%7C_Leg11--MPCore-16A34A)](./cores/radix-max0/)
+[![Leg v6 Cores](https://img.shields.io/badge/Leg_v6_(v7--Compat)-Embedded0_%7C_Embedded0Plus_%7C_Radix--Max0-16A34A)](./cores/radix-max0/)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](./LICENSE)
 
 [**工作组首页**](https://github.com/Leg-RISC-Open-Source-Project-Team) · [**`LegFabric-MC`**](./cores/leg-fabric-mc/) · [**`Radix-Embedded0` (M0)**](./cores/radix-embedded0/) · [**`Radix-Embedded0Plus` (M0+)**](./cores/radix-embedded0plus/) · [**`Radix-Embedded3`**](./cores/radix-embedded3/) · [**`Radix-RT4`**](./cores/radix-rt4/) · [**`Radix-Max9`**](./cores/radix-max9/) · [**`Radix-Max0`**](./cores/radix-max0/) · [**上游 ISA 仓库**](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA)
@@ -32,7 +32,7 @@
 
 ---
 
-## 全系已开源发布 IP 核与技术参考手册总览（`Leg2026-9`）
+## 全系已开源发布 IP 核与技术参考手册总览（`Leg2026-10`）
 
 ```mermaid
 flowchart TD
@@ -54,7 +54,7 @@ flowchart TD
 | **[`LegFabric-MC`](./cores/leg-fabric-mc/)** | 多核一致性互联 (`2..8` 核) | `leg_fabric_mc.sv` · `radix_embedded3_mc_cluster.sv` | 4 体轮转交织 SRAM + 全局 `LDREX`/`STREX` + 32 硬件自旋锁 + IPI；**E3 2/3/4 核 `1.609` / `2.445` / `3.298` 集群 IPC + Mizar Z7 4 核实板 JTAG 签核通过 (`0x4D435041`, `WNS +17.83 ns`)** | [**中文**](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.en.md) · [**JA**](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | **[`Radix-Embedded0`](./cores/radix-embedded0/)** | `Leg v6` / `Legv6Embedded` (M0) | `radix_embedded0_core.sv` · `radix_embedded0_mcu_soc.sv` | v7 兼容 3 级管线 (`CPUID=0x4C06C200`) + 2-bit `0xC0` 32-IRQ `LegVIC` + UART/GPIO/Timer；`-mcpu=cortex-m0` **`0.807 IPC` (`0xE600CAFE`)** | [**中文**](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.en.md) · [**JA**](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | **[`Radix-Embedded0Plus`](./cores/radix-embedded0plus/)** | `Leg v6` / `Legv6Embedded` (M0+) | `radix_embedded0plus_core.sv` · `radix_embedded0plus_dual_mcu_soc.sv` | **2 级零气泡管线** (`CPUID=0x4C06C601`) + SRAM `VTOR` + **1 拍 `IOPORT` 快口** + **8 区 `PMSAv6` MPU** + **RP2040 级双核 SoC (`0.977` 单核 / `1.906` 双核 IPC)** | [**中文**](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [**JA**](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| **[`Radix-Max0`](./cores/radix-max0/)** | `Leg v6` / `Legv6SMP` (`ARM11 MPCore` 级) | `leg11_core.sv` · `radix_max0_cluster.sv` | **1–4 核硬件缓存一致 SMP** (`PERIPHBASE=0x1F000000`：**`LegSCU` 跨核 L1 D$ 写侦听 + `LegDIC` 三维 `SGI`/`PPI #29` + 私有定时器**) + 二级 MMU + VFP；`-mcpu=mpcore` **4 核 `2.706 IPC` (`0x114CCAFE`)** | [**中文**](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.en.md) · [**JA**](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| **[`Radix-Max0`](./cores/radix-max0/)** | `Leg v6` / `Legv6SMP` (`ARM11 MPCore` 级) | `radix_max0_core.sv` · `radix_max0_cluster.sv` | **1–4 核硬件缓存一致 SMP** (`PERIPHBASE=0x1F000000`：**`LegSCU` 跨核 L1 D$ 写侦听 + `LegDIC` 三维 `SGI`/`PPI #29` + 私有定时器**) + 二级 MMU + VFP；`-mcpu=mpcore` **4 核 `2.706 IPC` (`0x114CCAFE`)** | [**中文**](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.en.md) · [**JA**](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | **[`Radix-Embedded3`](./cores/radix-embedded3/)** | `Legv7Embedded` (M3 级) | `radix_embedded3_core.sv` · `embedded3_mcu_soc.sv` | 3 级哈佛零等待管线 + `SDIV`/`UDIV` + 4-bit `BASEPRI` `LegVIC`；**Mizar Z7 实板 `0.879 IPC` + 未修改 FreeRTOS V11.1.0 连续 888.69 万拍零故障 + 2~4 核 `LegFabric-MC` 就绪** | [**中文**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**JA**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | **[`Radix-RT4`](./cores/radix-rt4/)** | `Legv7Realtime` (R4 级) | `radix_rt4_core.sv` · `rt4_soc.sv` | 顺序双发射 + `ITCM`/`DTCM` + 8 区 `PMSAv7` MPU + 独立 `FIQ`；**Mizar Z7 实板 `1.602 IPC` + CoreMark `3.92`/`3.74` CM/MHz + FreeRTOS `ARM_CRx` 通过** | [**中文**](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.en.md) · [**JA**](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | **[`Radix-Max9`](./cores/radix-max9/)** | `Legv7Max` (A9 级) | `radix_max9_core.sv` · `max9_zynq_linux_soc.sv` | 乱序双发射（Tomasulo RAT + 8 项双退休 ROB + 4 执行管线）+ 二级 `VMSAv7` MMU + `VFPv3-D16`；**Mizar Z7 实板 `1.918 IPC` + Zynq `S_AXI_HP0` DDR3 Linux VMM 通过** | [**中文**](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [**JA**](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |

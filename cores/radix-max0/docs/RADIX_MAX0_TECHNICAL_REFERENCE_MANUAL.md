@@ -14,10 +14,10 @@
 ```mermaid
 flowchart TD
     subgraph CLUSTER["Radix-Max0 Coherent SMP Cluster (1..4 Cores)"]
-        CPU0["Leg11 Core 0<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
-        CPU1["Leg11 Core 1<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
-        CPU2["Leg11 Core 2<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
-        CPU3["Leg11 Core 3<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
+        CPU0["Radix-Max0 Core 0<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
+        CPU1["Radix-Max0 Core 1<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
+        CPU2["Radix-Max0 Core 2<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
+        CPU3["Radix-Max0 Core 3<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
     end
     CPU0 & CPU1 & CPU2 & CPU3 <--> PMR["Private Memory Region @ PERIPHBASE (0x1F00_0000)<br/>+0x0000 LegSCU (1-Cycle Write-Snoop Broadcaster + Global Excl Monitor)<br/>+0x0100/+0x1000 LegDIC (3D SGI 0..15 + PPI #29 + SPI 32..63)<br/>+0x0200 Global 64b Timer · +0x0600 Banked Private Timers"]
     PMR <--> MEM["4-Bank Pure-LUTRAM Coherent Shared RAM (0x2000_0000) & Boot ROM"]

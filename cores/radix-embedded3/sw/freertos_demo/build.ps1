@@ -1,4 +1,4 @@
-# Build unmodified FreeRTOS-Kernel (GCC/ARM_CM3/port.c) for Legv7 Embedded3 MCU SoC
+# Build unmodified FreeRTOS-Kernel (GCC/ARM_CM3/port.c) for Legv7 Radix-Embedded3 MCU SoC
 # Usage:
 #   $env:FREERTOS_KERNEL_DIR = "path/to/FreeRTOS-Kernel"  # defaults to ./FreeRTOS-Kernel
 #   $env:ARM_GCC_BIN         = "path/to/arm-none-eabi/bin" # optional if arm-none-eabi-gcc is on PATH

@@ -668,7 +668,7 @@ module legv7_t32_decoder
                     else
                         uop.sub_op = 4'd1; // MLA
                 end else if (hw0[10:6] == 5'b01100 && hw0[5:4] != 2'b00 && PATENT_EPOCH < 2030) begin
-                    // SMLAD / SMUAD (ARMv7E-M Cortex-M4 DSP - quarantined until 2030!)
+                    // SMLAD / SMUAD (v7E-M packed DSP extension - quarantined until 2030!)
                     uop.quarantined = 1'b1;
                     uop.illegal     = 1'b1;
                 end else if (hw0[10:7] == 4'b0111 && hw0[4] == 1'b0 && hw1[7:4] == 4'h0) begin

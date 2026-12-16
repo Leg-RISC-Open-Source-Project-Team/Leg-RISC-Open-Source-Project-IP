@@ -1,12 +1,12 @@
-# Legv7 `Embedded3` 处理器 IP 核技术参考手册与集成指南
-### *Embedded3 Technical Reference Manual (TRM) & SoC Integration Guide*
+# Legv7 `Radix-Embedded3` 处理器 IP 核技术参考手册与集成指南
+### *Radix-Embedded3 Technical Reference Manual (TRM) & SoC Integration Guide*
 
 - **所属工作组**：Leg RISC Open Source Project (`Leg-RISC-Open-Source-Project-Team`)
-- **硬件仓库**：`Leg-RISC-Open-Source-Project-IP`（路径：`cores/embedded3/`）
+- **硬件仓库**：`Leg-RISC-Open-Source-Project-IP`（路径：`cores/radix-embedded3/`）
 - **上游架构规范**：`Leg-RISC-Open-Source-Project-ISA`（`Legv7Embedded` Profile）
-- **文档与 RTL 版本**：**`Leg2026-3`**（`PATENT_EPOCH = 2026` 默认基线）
+- **文档与 RTL 版本**：**`Leg2026-4`**（`PATENT_EPOCH = 2026` 默认基线）
 - **硬件开源许可**：Apache License 2.0（`SPDX-License-Identifier: Apache-2.0`）
-- **多语言手册导航**：**简体中文（完整版）** · [**English Summary**](./EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**日本語サマリー**](./EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md)
+- **多语言手册导航**：**简体中文（完整版）** · [**English Summary**](./RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**日本語サマリー**](./RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md)
 
 ---
 
@@ -27,9 +27,9 @@
 
 ### 1.1 核心定位
 
-**`Embedded3`** 是 **Leg RISC Open Source Project** 面向深度嵌入式微控制器（MCU）、片上系统管理核（PMU/BMC）、实时传感器中枢与轻量级 RTOS 场景自主研发的 **32 位原生净室（Clean-Room）微处理器 IP 核**。
+**`Radix-Embedded3`** 是 **Leg RISC Open Source Project** 面向深度嵌入式微控制器（MCU）、片上系统管理核（PMU/BMC）、实时传感器中枢与轻量级 RTOS 场景自主研发的 **32 位原生净室（Clean-Room）微处理器 IP 核**。
 
-`Embedded3` 实现上游 **`Legv7Embedded`** 指令集配置（二进制兼容经典 `ARMv7-M` / `Cortex-M3` 编译器输出），可直接运行标准 `arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb` 编译的裸机固件以及**零源码修改的官方主线 FreeRTOS-Kernel（`portable/GCC/ARM_CM3/port.c`）**。
+`Radix-Embedded3` 实现上游 **`Legv7Embedded`** 指令集配置（二进制兼容经典 32 位嵌入式 `v7-M` 编译器输出），可直接运行标准 `arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb` 编译的裸机固件以及**零源码修改的官方主线 FreeRTOS-Kernel（`portable/GCC/ARM_CM3/port.c`）**。
 
 核心层全部采用 **100% 厂商中立的 IEEE 1800-2012 (SystemVerilog-2012)** 从零编写：
 - **零 RV32 转译负担**：内部采用原生定长微操作包 `leg_uop_t`，原生支持 `NZCVQ` 条件码、`IT[7:0]` 谓词块、前后变址基址回写及双目的 64 位乘法；
@@ -37,7 +37,7 @@
 
 ### 1.2 核心规格总览
 
-| 规格维度 | `Embedded3` 实现指标 |
+| 规格维度 | `Radix-Embedded3` 实现指标 |
 | :--- | :--- |
 | **指令集配置** | `Legv7Embedded`：纯 `T16`（16-bit）+ `T32`（32-bit Thumb-2）混合变长编码，含硬件 `IT` 条件执行块 |
 | **流水线结构** | 顺序单发射 **3 级哈佛流水线**（`IF` 取指 -> `ID` 译码与寄存器读 -> `EX/MEM` 执行与零等待提交）+ 多拍微序列裂解器 |
@@ -51,9 +51,9 @@
 
 ### 1.3 净室微架构与 `PATENT_EPOCH` 专利门控设计
 
-`Embedded3` 严格遵循工作组 [《专利与商标合规政策》](../../../PATENT_AND_TRADEMARK_POLICY.md)，在指令集层与微架构实现层双重隔离在途有效专利：
+`Radix-Embedded3` 严格遵循工作组 [《专利与商标合规政策》](../../../PATENT_AND_TRADEMARK_POLICY.md)，在指令集层与微架构实现层双重隔离在途有效专利：
 
-| 技术领域 | 上游过期专利或公知基线 | `Embedded3` 净室实现策略 |
+| 技术领域 | 上游过期专利或公知基线 | `Radix-Embedded3` 净室实现策略 |
 | :--- | :--- | :--- |
 | **Thumb-2 `IT` 条件块** | `US7178011B2`（已于 **2024 年**法定届满失效） | 原生支持 `epsr_it[7:0]` 最多 4 条指令条件谓词推进；异常入口保存并在 `EXC_RETURN` 精确恢复 |
 | **异常进出与中断响应** | 规避原厂 6 拍重叠尾链（Overlap Tail-Chaining）与迟到抢占专有流水线状态机 | 采用教科书级确定性微序列状态机（`ST_EXC_PUSH` 8 拍顺序写栈 -> `ST_EXC_VEC` 2 拍取向量；`ST_EXC_POP` 8 拍顺序出栈），无私有尾链重叠电路，100% 兼容标准 AAPCS 栈帧与 FreeRTOS `PendSV` 上下文切换 |
@@ -93,7 +93,7 @@ flowchart LR
 
 ### 2.2 微序列状态机（`core_state_e`）
 
-`Embedded3` 在常规单周期指令流中始终驻留于 `ST_PIPE_RUN`（每拍退休 1 条指令，`1.000 IPC`），仅在复位取向量、多字突发访存、查表跳转或异常帧压出栈时切入确定性微序列状态：
+`Radix-Embedded3` 在常规单周期指令流中始终驻留于 `ST_PIPE_RUN`（每拍退休 1 条指令，`1.000 IPC`），仅在复位取向量、多字突发访存、查表跳转或异常帧压出栈时切入确定性微序列状态：
 
 ```mermaid
 stateDiagram-v2
@@ -194,7 +194,7 @@ stateDiagram-v2
 
 ## 4. 指令集参考手册（`Legv7Embedded` T16/T32）
 
-`Embedded3` 完整覆盖 GCC / Clang `-mcpu=cortex-m3 -mthumb` 生成的全部标准指令集：
+`Radix-Embedded3` 完整覆盖 GCC / Clang `-mcpu=cortex-m3 -mthumb` 生成的全部标准指令集：
 
 | 功能分类 | 支持的 T16（16-bit）指令 | 支持的 T32（32-bit Thumb-2）指令 |
 | :--- | :--- | :--- |
@@ -208,7 +208,7 @@ stateDiagram-v2
 | **异常与系统指令** | `SVC #imm8`, `CPSIE i/f`, `CPSID i/f`, `NOP`, `WFI`, `WFE`, `SEV`, `YIELD` | `MRS Rd, <spec_reg>`, `MSR <spec_reg>, Rn`, `DSB`, `DMB`, `ISB` |
 
 > [!NOTE]
-> **非对齐访存约定**：当前 `Embedded3` 数据总线采用轻量级零等待字对齐读写通道而未实例化多拍跨字非对齐拆拍旋转器；使用 GCC / Clang 编译 C 代码时请添加 **`-mno-unaligned-access`**（本书随附的 FreeRTOS 构建脚本已默认开启）。
+> **非对齐访存约定**：当前 `Radix-Embedded3` 数据总线采用轻量级零等待字对齐读写通道而未实例化多拍跨字非对齐拆拍旋转器；使用 GCC / Clang 编译 C 代码时请添加 **`-mno-unaligned-access`**（本书随附的 FreeRTOS 构建脚本已默认开启）。
 
 ---
 
@@ -229,8 +229,8 @@ stateDiagram-v2
 | `16 .. 23` | `0x40 .. 0x5C` | **`IRQ0` .. `IRQ7`** | 可编程 (`0x00..0xF0`) | `NVIC->IPR0..IPR1` | 8 路外部硬件外设中断线（对应顶层 `ext_irq[7:0]`） |
 
 **4-Bit 优先级实现与 `0xFF -> 0xF0` 硬件探测兼容**：
-- `Embedded3` 实现每个优先级字节的高 4 位（`PRIO_MASK = 8'hF0`，共 16 个抢占等级：`0x00` 最高，`0xF0` 最低）。
-- 低 4 位恒读作 `0`。当 FreeRTOS `xPortStartScheduler()` 在开启 `configASSERT` 时向 `NVIC->IPR[0]` 写入 `0xFF` 并回读以自动校验 `configPRIO_BITS` 时，硬件精确返回 **`0xF0`**，与真实 Cortex-M3 硅片（如 STM32 / LPC17xx 4-bit NVIC）行为 100% 一致。
+- `Radix-Embedded3` 实现每个优先级字节的高 4 位（`PRIO_MASK = 8'hF0`，共 16 个抢占等级：`0x00` 最高，`0xF0` 最低）。
+- 低 4 位恒读作 `0`。当 FreeRTOS `xPortStartScheduler()` 在开启 `configASSERT` 时向 `NVIC->IPR[0]` 写入 `0xFF` 并回读以自动校验 `configPRIO_BITS` 时，硬件精确返回 **`0xF0`**，与标准 4-bit 优先级硬件规范 100% 一致。
 - 当多个挂起异常具有相同可编程优先级时，硬件严格按**最小异常编号优先**裁决。
 
 ### 5.2 硬件 8 字 AAPCS 栈帧与 `EXC_RETURN` 机制
@@ -272,7 +272,7 @@ stateDiagram-v2
 | `0xE000_E300` | **`NVIC_IABR0`** | RO | `0x0000_0000` | `[7:0]`：实时反映 `IRQ7..IRQ0` 当前活动状态（`exc_active[23:16]`） |
 | `0xE000_E400` | **`NVIC_IPR0`** | R/W (Byte) | `0x0000_0000` | `{PRI_IRQ3, PRI_IRQ2, PRI_IRQ1, PRI_IRQ0}`，每字节仅高 4 位 `[7:4]` 可写，低 4 位恒为 `0` |
 | `0xE000_E404` | **`NVIC_IPR1`** | R/W (Byte) | `0x0000_0000` | `{PRI_IRQ7, PRI_IRQ6, PRI_IRQ5, PRI_IRQ4}`，每字节仅高 4 位 `[7:4]` 可写，低 4 位恒为 `0` |
-| `0xE000_ED00` | **`SCB_CPUID`** | RO | `0x4C07_C230` | 净室 `Legv7 Embedded3` 架构标识（`Implementer = 0x4C 'L'`, `Variant/Arch = Legv7-M`） |
+| `0xE000_ED00` | **`SCB_CPUID`** | RO | `0x4C07_C230` | 净室 `Legv7 Radix-Embedded3` 架构标识（`Implementer = 0x4C 'L'`, `Variant/Arch = Legv7-M`） |
 | `0xE000_ED04` | **`SCB_ICSR`** | R/W | `0x0000_0000` | `[28] PENDSVSET`（写 1 悬起 `#14`）；`[27] PENDSVCLR`（写 1 清 `#14`）；`[26] PENDSTSET`（写 1 悬起 `#15`）；`[25] PENDSTCLR`（写 1 清 `#15`）；`[22] ISRPENDING`（RO）；`[20:12] VECTPENDING`（RO，当前最高优先级挂起异常号）；`[11] RETTOBASE`（RO，无嵌套活动异常时为 1）；`[8:0] VECTACTIVE`（RO，同 `IPSR`） |
 | `0xE000_ED08` | **`SCB_VTOR`** | R/W | `INIT_VTOR` | `[31:7] TBLOFF`：异常向量表重定位基地址（低 7 位强制为 `0`） |
 | `0xE000_ED0C` | **`SCB_AIRCR`** | R/W | `0xFA05_0000` | 写入时高 16 位 `VECTKEY` 必须为 **`0x05FA`** 方可更新 `[10:8] PRIGROUP`；读回高 16 位恒为 `0xFA05` |
@@ -344,7 +344,7 @@ arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O2 -ffreestanding -mno-unaligned-acce
     -ffunction-sections -fdata-sections -Wall -c main.c -o main.o
 ```
 
-启动向量表（参见 [`sw/freertos_demo/startup.c`](../sw/freertos_demo/startup.c)）只需将官方 FreeRTOS Cortex-M3 移植层符号直接绑定到 `#11 SVCall`、`#14 PendSV` 与 `#15 SysTick` 槽位：
+启动向量表（参见 [`sw/freertos_demo/startup.c`](../sw/freertos_demo/startup.c)）只需将官方 FreeRTOS `GCC/ARM_CM3` 移植层符号直接绑定到 `#11 SVCall`、`#14 PendSV` 与 `#15 SysTick` 槽位：
 
 ```c
 __attribute__((section(".isr_vector"), used))
@@ -365,14 +365,14 @@ void (* const g_pfnVectors[])(void) = {
 
 ### 7.2 `FreeRTOSConfig.h` 关键优先级与硬件优化配置
 
-`Embedded3` 与官方 **FreeRTOS-Kernel `portable/GCC/ARM_CM3/port.c` 100% 零改动兼容**，关键宏配置如下（完整文件见 [`sw/freertos_demo/FreeRTOSConfig.h`](../sw/freertos_demo/FreeRTOSConfig.h)）：
+`Radix-Embedded3` 与官方 **FreeRTOS-Kernel `portable/GCC/ARM_CM3/port.c` 100% 零改动兼容**，关键宏配置如下（完整文件见 [`sw/freertos_demo/FreeRTOSConfig.h`](../sw/freertos_demo/FreeRTOSConfig.h)）：
 
 ```c
 #define configUSE_PREEMPTION                    1
 #define configUSE_TIME_SLICING                  1
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION 1   /* 启用硬件 CLZ 前导零位图 O(1) 选任务 */
 
-#define configPRIO_BITS                         4   /* 与 Embedded3 LegVIC 高 4 位 (0xF0) 严格对应 */
+#define configPRIO_BITS                         4   /* 与 Radix-Embedded3 LegVIC 高 4 位 (0xF0) 严格对应 */
 #define configLIBRARY_LOWEST_INTERRUPT_PRIORITY         15
 #define configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY    5
 #define configKERNEL_INTERRUPT_PRIORITY         ( configLIBRARY_LOWEST_INTERRUPT_PRIORITY << (8 - configPRIO_BITS) )      /* 0xF0 */
@@ -389,7 +389,7 @@ void (* const g_pfnVectors[])(void) = {
 
 ### 8.1 一键本地仿真快速上手
 
-进入 `cores/embedded3/` 目录后，可使用 **Vivado XSIM**、**Verilator** 或 **FuseSoC** 直接运行两套自检测试台（所有固件 `.hex` 镜像均已随仓预置）：
+进入 `cores/radix-embedded3/` 目录后，可使用 **Vivado XSIM**、**Verilator** 或 **FuseSoC** 直接运行两套自检测试台（所有固件 `.hex` 镜像均已随仓预置）：
 
 ```bash
 # 1. Verilator 静态 Lint 与裸机算子 + 专利门控基准仿真 (期望输出 0xE303CAFE, Kernel IPC = 0.879)
@@ -404,9 +404,9 @@ xsim sim_freertos -R -onfinish quit
 
 ### 8.2 官方 QEMU 11.1.0 (`cortex-m3`) 逐指令锁步验证
 
-在 28 个独立汇编与系统控制验证套件（`2,288` 条退休指令、`66,107` 项逐拍寄存器+标志位检查）上，`Embedded3` 与官方 **QEMU 11.1.0 (`-machine lm3s6965evb -cpu cortex-m3`)** 完成 GDB-RSP 单步锁步比对：
+在 28 个独立汇编与系统控制验证套件（`2,288` 条退休指令、`66,107` 项逐拍寄存器+标志位检查）上，`Radix-Embedded3` 与官方 **QEMU 11.1.0 (`-machine lm3s6965evb -cpu cortex-m3`)** 完成 GDB-RSP 单步锁步比对：
 - **`m3_t_nvic` 专项**（覆盖 `SCB.CCR.STKALIGN` 非 8 字节栈自动修正、线程态 `PSP` / 异常态 `MSP` 切换、`BASEPRI_MAX` 单向阈值抬升、`NVIC_IPR0` + `PendSV` + `IRQ0` 动态屏蔽与解屏蔽瞬间精确抢占、`FAULTMASK`）：**106 / 106 步、3,159 / 3,159 项检查 100.000% 零差异通过**；
-- 本次 `Leg2026-3` 发行版已同步合入锁步测试检出的全部 3 处算术与状态投影边界修复（`LSR/ASR #32` 与 `RRX` 立即数边界、`SMULL` 64 位有符号高字扩展、`MRS Rd, APSR` 的 `EPSR.T` 读零规范）。
+- 本次 `Leg2026-4` 发行版已同步合入锁步测试检出的全部 3 处算术与状态投影边界修复（`LSR/ASR #32` 与 `RRX` 立即数边界、`SMULL` 64 位有符号高字扩展、`MRS Rd, APSR` 的 `EPSR.T` 读零规范）。
 
 ### 8.3 Mizar Z7 (`xc7z020clg400-2`) 物理硅片资源、时序与 888 万拍 FreeRTOS 实板报告
 
@@ -414,8 +414,8 @@ xsim sim_freertos -R -onfinish quit
 
 | 综合目标配置 | Logic LUTs | LUTRAMs | Flip-Flops (FF) | DSP48E1 | 工作主频 | 布线后建立时间裕量 (`WNS`) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`Embedded3` 裸机基准 SoC** | **`8,537`** (`16.05%`) | `1,536` | **`1,555`** (`1.46%`) | **`10`** (`4.55%`) | `6.25 MHz` (`160 ns`)* | **`+18.534 ns`** (`0` 违例) |
-| **`Embedded3` FreeRTOS MCU SoC**（含 16KB ROM + 16KB 分布式 SRAM + 双定时器 + JTAG 桥） | **`18,880` 总 LUT** (`35.49%`) | 含分布式存储 | **`2,898`** (`2.72%`) | **`10`** (`4.55%`) | `6.25 MHz` (`160 ns`)* | **`+18.122 ns`** (`0` 违例) |
+| **`Radix-Embedded3` 裸机基准 SoC** | **`8,537`** (`16.05%`) | `1,536` | **`1,555`** (`1.46%`) | **`10`** (`4.55%`) | `6.25 MHz` (`160 ns`)* | **`+18.534 ns`** (`0` 违例) |
+| **`Radix-Embedded3` FreeRTOS MCU SoC**（含 16KB ROM + 16KB 分布式 SRAM + 双定时器 + JTAG 桥） | **`18,880` 总 LUT** (`35.49%`) | 含分布式存储 | **`2,898`** (`2.72%`) | **`10`** (`4.55%`) | `6.25 MHz` (`160 ns`)* | **`+18.122 ns`** (`0` 违例) |
 
 > *注：当前 `SDIV`/`UDIV` 采用零延迟单拍纯组合 32 位阵列除法器（关键路径约 `141 ns`），因此在 `xc7z020-2` 上采用 `6.25 MHz` 单拍闭合（等效最高单拍频率 `~7.05 MHz`）；若在高频 SoC 集成中将 `ALLOW_HW_DIV` 设为多拍迭代或拆分流水，整数主路径在 7 系列 FPGA 上可轻松运行于 `80–120 MHz`，在 **Intel Arria 10 (`10AX115H`)** 上可超过 `180 MHz`。
 

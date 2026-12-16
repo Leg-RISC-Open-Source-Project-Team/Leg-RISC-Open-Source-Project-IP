@@ -3,7 +3,7 @@
 // Project: Leg RISC ISA Open Source Project — Leg v7
 // Release: Leg2026-1
 // File:    tb_embedded3.sv
-// Standalone Self-Checking Testbench for Legv7Embedded ("Embedded3")
+// Standalone Self-Checking Testbench for Legv7Embedded ("Radix-Embedded3")
 // Automatically monitors Result Mailbox signatures & hardware IPC counters.
 //
 // SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
@@ -58,7 +58,7 @@ module tb_embedded3;
 
         $display("========================================================================");
         $display(" Leg RISC ISA Open Source Project — Leg v7");
-        $display(" Standalone Verification: Embedded3 Core (Release Leg2026-3)");
+        $display(" Standalone Verification: Radix-Embedded3 Core (Release Leg2026-4)");
         $display(" Patent Baseline Epoch  : %0d", PATENT_EPOCH);
         $display(" Firmware Image         : %s", DEFAULT_HEX);
         $display("========================================================================");
@@ -71,8 +71,8 @@ module tb_embedded3;
             @(posedge clk);
 
             if (mbox0 == 32'hE303_DEAD) begin
-                $display("[FAIL] Embedded3 wrote failure signature 0x%08x at cycle %0d!", mbox0, cyc);
-                $fatal(1, "Embedded3 self-test firmware failed.");
+                $display("[FAIL] Radix-Embedded3 wrote failure signature 0x%08x at cycle %0d!", mbox0, cyc);
+                $fatal(1, "Radix-Embedded3 self-test firmware failed.");
             end
 
             if (core_pass) begin
@@ -81,7 +81,7 @@ module tb_embedded3;
                 e2e_ipc    = (total_cycles  != 0) ? (real'(total_instret) / real'(total_cycles))  : 0.0;
 
                 $display("------------------------------------------------------------------------");
-                $display(" [PASS] Embedded3 All Architectural & Patent-Gate Checks Passed!");
+                $display(" [PASS] Radix-Embedded3 All Architectural & Patent-Gate Checks Passed!");
                 $display("   Mailbox 0 (Signature)  : 0x%08x (expected 0xE303CAFE)", mbox0);
                 $display("   Mailbox 1 (Compute)    : 0x%08x (expected 0x00190380)", mbox1);
                 $display("   Exceptions Handled     : %0d (HardFault Patent-Gate + Live SysTick)", irq_count);
@@ -95,9 +95,9 @@ module tb_embedded3;
         end
 
         mon_addr = 4'h8; #1;
-        $display("[TIMEOUT] Embedded3 did not complete within %0d cycles! Last PC=0x%08x, mbox0=0x%08x, mbox1=0x%08x",
+        $display("[TIMEOUT] Radix-Embedded3 did not complete within %0d cycles! Last PC=0x%08x, mbox0=0x%08x, mbox1=0x%08x",
                  MAX_CYCLES, mon_rdata, mbox0, mbox1);
-        $fatal(1, "Embedded3 simulation timed out.");
+        $fatal(1, "Radix-Embedded3 simulation timed out.");
     end
 
 endmodule

@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 ////////////////////////////////////////////////////////////////////////////////
 // embedded3_core.sv
-// Clean-Room Legv7Embedded Processor Core ("Embedded3" - Cortex-M3 Class)
+// Clean-Room Legv7Embedded Processor Core ("Leg Radix-Embedded3")
 //
 // Architectural Features (2026-12-16 Patent-Clear Baseline):
 // - Pure T16/T32 mixed 16/32-bit ISA with IT[7:0] predication (US7178011B2 exp 2024)
@@ -11,7 +11,7 @@
 // - Banked MSP / PSP stack pointers, Handler vs Thread mode, PRIMASK/CONTROL
 // - Integrated LegVIC (SysTick @ 0xE000E010, NVIC ISER @ 0xE000E100,
 //   SCB VTOR @ 0xE000ED08, EXC_RETURN 0xFFFFFFF1 / F9 / FD)
-// - Avoids active Cortex-M3 overlap tail-chaining/bit-band patents.
+// - Clean-room micro-sequenced AAPCS stacking (zero overlap tail-chaining or bit-band logic).
 ////////////////////////////////////////////////////////////////////////////////
 
 module embedded3_core

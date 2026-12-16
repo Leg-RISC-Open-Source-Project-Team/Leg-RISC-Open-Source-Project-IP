@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 ////////////////////////////////////////////////////////////////////////////////
 // embedded3_mcu_soc.sv  —  Leg RISC ISA Open Source Project · Leg v7
-// Embedded3 MCU system for running unmodified FreeRTOS (GCC/ARM_CM3 port)
+// Radix-Embedded3 MCU system for running unmodified FreeRTOS (GCC/ARM_CM3 port)
 //
 //   0x0000_0000  ROM  16 KB  (even/odd word banks -> 1 fetch port per bank)
 //   0x2000_0000  SRAM 16 KB  (byte-writable, async read)

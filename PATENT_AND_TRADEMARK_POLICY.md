@@ -8,7 +8,7 @@
 
 ## 1. 独立性声明与非法律意见免责（Non-Affiliation & Legal Disclaimer）
 
-1. **完全独立项目**：`Leg RISC Open Source Project` 及其下属架构子项目 `Leg v7`（包括 `legv7-isa` 规范仓库与下游硬件核仓库 `legv7-max9`、`legv7-rt4`、`legv7-embedded3`）是完全独立的开源研究与工程社区项目，**与 Arm Limited（安谋有限公司）及其任何子公司、关联方或授权商不存在任何隶属、赞助、背书、许可或合作关系**。
+1. **完全独立项目**：`Leg RISC Open Source Project` 及其下属架构子项目 `Leg v7`（包括 `legv7-isa` 规范仓库与下游硬件核仓库 `radix-max9`、`radix-rt4`、`radix-embedded3`）是完全独立的开源研究与工程社区项目，**与 Arm Limited（安谋有限公司）及其任何子公司、关联方或授权商不存在任何隶属、赞助、背书、许可或合作关系**。
 2. **非正式法律意见**：本仓库中的专利过期审计数据库（`patents/core_patents_2026_2036.{json,csv}`）与门控工具链基于 USPTO 与 Google Patents 公开档案整理，旨在为开源社区提供透明的工程自检基线，不构成执业律师出具的正式自由实施（FTO, Freedom-to-Operate）法律意见书。商业流片（ASIC Tape-out）或大规模商业分发用户应在投片前结合目标销售司法管辖区完成独立法务复核。
 
 ---

@@ -2,20 +2,20 @@
 
 <img src="./assets/leg-risc-logo.jpg" width="200" alt="Leg RISC Open Source Project Logo" />
 
-# Leg RISC Open Source Project — Processor IP Cores
+# Leg RISC Open Source Project — Leg Radix Processor IP Cores
 
-### Native Clean-Room Leg v7 Processor IP Cores & SoC Verification Platform
-*Vendor-Neutral SystemVerilog-2012 Processor IP Cores (`Embedded3` · `RT4` · `Max9`)*
+### Native Clean-Room Leg v7 Leg Radix Processor IP Cores & SoC Verification Platform
+*Vendor-Neutral SystemVerilog-2012 Leg Radix Processor IP Cores (`Radix-Embedded3` · `Radix-RT4` · `Radix-Max9`)*
 
 [**简体中文**](./README.md) · **English** · [**日本語**](./README.ja.md)
 
 [![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--3-2563EB)](./CHANGELOG.md)
-[![Embedded3](https://img.shields.io/badge/Embedded3-Released_(RTL_%2B_TRM)-059669)](./cores/embedded3/)
+[![Release](https://img.shields.io/badge/Release-Leg2026--4-2563EB)](./CHANGELOG.md)
+[![Radix-Embedded3](https://img.shields.io/badge/Radix--Embedded3-Released_(RTL_%2B_TRM)-059669)](./cores/radix-embedded3/)
 [![Upstream ISA](https://img.shields.io/badge/ISA_Spec-Leg_v7-16A34A)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.en.md)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](./LICENSE)
 
-[**Working Group Homepage**](https://github.com/Leg-RISC-Open-Source-Project-Team) · [**`Embedded3` RTL Directory**](./cores/embedded3/) · [**`Embedded3` Technical Reference Manual**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**Upstream ISA Repo**](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.en.md) · [**Patent & Trademark Policy**](./PATENT_AND_TRADEMARK_POLICY.md)
+[**Working Group Homepage**](https://github.com/Leg-RISC-Open-Source-Project-Team) · [**`Radix-Embedded3` RTL Directory**](./cores/radix-embedded3/) · [**`Radix-Embedded3` Technical Reference Manual**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**Upstream ISA Repo**](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.en.md) · [**Patent & Trademark Policy**](./PATENT_AND_TRADEMARK_POLICY.md)
 
 </div>
 
@@ -31,18 +31,18 @@ This repository hosts the **native, clean-room processor hardware IP cores** of 
 
 ---
 
-## Released Core: `Embedded3` (`Leg2026-3`)
+## Released Core: `Radix-Embedded3` (`Leg2026-3`)
 
-> **`Embedded3` has passed full QEMU 11.1.0 lockstep, bare-metal silicon benchmarking, and 8.89M live silicon cycles of unmodified FreeRTOS V11.1.0 (`GCC/ARM_CM3/port.c`) on Mizar Z7 (`xc7z020-2`), and is now officially released!**
-> - **Core & Reference SoC RTL**: [`cores/embedded3/rtl/`](./cores/embedded3/rtl/) (`embedded3_core.sv`, `embedded3_mcu_soc.sv`, `embedded3_soc.sv`)
-> - **Technical Reference Manual (TRM)**: [**English Reference**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**Full Chinese Spec**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [**日本語**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md)
-> - **Testbenches, FreeRTOS Demo & FPGA Flow**: [`cores/embedded3/tb/`](./cores/embedded3/tb/) · [`cores/embedded3/sw/freertos_demo/`](./cores/embedded3/sw/freertos_demo/) · [`cores/embedded3/fpga/mizar_z7/`](./cores/embedded3/fpga/mizar_z7/)
+> **`Radix-Embedded3` has passed full QEMU 11.1.0 lockstep, bare-metal silicon benchmarking, and 8.89M live silicon cycles of unmodified FreeRTOS V11.1.0 (`GCC/ARM_CM3/port.c`) on Mizar Z7 (`xc7z020-2`), and is now officially released!**
+> - **Core & Reference SoC RTL**: [`cores/radix-embedded3/rtl/`](./cores/radix-embedded3/rtl/) (`embedded3_core.sv`, `embedded3_mcu_soc.sv`, `embedded3_soc.sv`)
+> - **Technical Reference Manual (TRM)**: [**English Reference**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**Full Chinese Spec**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [**日本語**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md)
+> - **Testbenches, FreeRTOS Demo & FPGA Flow**: [`cores/radix-embedded3/tb/`](./cores/radix-embedded3/tb/) · [`cores/radix-embedded3/sw/freertos_demo/`](./cores/radix-embedded3/sw/freertos_demo/) · [`cores/radix-embedded3/fpga/mizar_z7/`](./cores/radix-embedded3/fpga/mizar_z7/)
 
 ---
 
 ## Clean-Room IP Core Specifications
 
-| Dimension | [`Embedded3`](./cores/embedded3/) | `RT4` | `Max9` |
+| Dimension | [`Radix-Embedded3`](./cores/radix-embedded3/) | `Radix-RT4` | `Radix-Max9` |
 | :--- | :--- | :--- | :--- |
 | **Target Profile** | `Legv7Embedded` (v7-M class) | `Legv7RT` (v7-R class) | `Legv7Max` (v7-A class) |
 | **Frontend** | Halfword-aligned fetch + 1-wide `T16`/`T32` | 64-bit fetch + 2-wide `A32`/`T32` | 64-bit fetch + 2-wide `A32`/`T32` + 64-entry `gshare`/BTB |
@@ -58,6 +58,6 @@ This repository hosts the **native, clean-room processor hardware IP cores** of 
 
 | Core | Post-Route `xc7z020-2` Utilization | Post-Route Timing | Physical FPGA JTAG Test | OS & Lockstep Stress Verification | RTL Merge |
 | :---: | :--- | :---: | :---: | :--- | :---: |
-| **[`Embedded3`](./cores/embedded3/)** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **PASSED** (`0xE303CAFE` & `0x50415353`) | **8.89M live silicon cycles of unmodified FreeRTOS V11.1.0 (`14/14` PASS, `0.724` IPC, `0` HardFault)** + 100% QEMU 11.1.0 NVIC lockstep | **Released ([`cores/embedded3`](./cores/embedded3/))** |
-| **`RT4`** | `22,002` Slice LUT (`41.36%`) · `2,819` FF · `10` DSP | `WNS +18.24 ns` | **PASSED** (`0xA704CAFE`) | 7-mode nested `FIQ`, 8-region MPU fault/recovery, CoreMark (`A32`/`T32`) & `FIQ` WCET running | Pending sign-off |
-| **`Max9`** | Area-trimmed 2-wide OoO (`51,761` LUT / `10,023` FF) | Routing | Building `.bit` | QEMU 11.1.0 `cortex-a9` 2-level `VMSAv7` MMU + COW 227/227 steps PASS; Zynq `AXI_HP0` DDR3 Linux subsystem verifying | Pending sign-off |
+| **[`Radix-Embedded3`](./cores/radix-embedded3/)** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **PASSED** (`0xE303CAFE` & `0x50415353`) | **8.89M live silicon cycles of unmodified FreeRTOS V11.1.0 (`14/14` PASS, `0.724` IPC, `0` HardFault)** + 100% QEMU 11.1.0 NVIC lockstep | **Released ([`cores/radix-embedded3`](./cores/radix-embedded3/))** |
+| **`Radix-RT4`** | `22,002` Slice LUT (`41.36%`) · `2,819` FF · `10` DSP | `WNS +18.24 ns` | **PASSED** (`0xA704CAFE`) | 7-mode nested `FIQ`, 8-region MPU fault/recovery, CoreMark (`A32`/`T32`) & `FIQ` WCET running | Pending sign-off |
+| **`Radix-Max9`** | Area-trimmed 2-wide OoO (`51,761` LUT / `10,023` FF) | Routing | Building `.bit` | QEMU 11.1.0 `cortex-a9` 2-level `VMSAv7` MMU + COW 227/227 steps PASS; Zynq `AXI_HP0` DDR3 Linux subsystem verifying | Pending sign-off |

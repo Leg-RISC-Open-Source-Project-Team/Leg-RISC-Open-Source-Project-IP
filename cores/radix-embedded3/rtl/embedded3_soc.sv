@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 ////////////////////////////////////////////////////////////////////////////////
 // Project: Leg RISC ISA Open Source Project — Leg v7
-// Release: Leg2026-3
+// Release: Leg2026-4
 // File:    embedded3_soc.sv
-// Vendor-Neutral Standalone Minimal SoC Wrapper for Legv7Embedded ("Embedded3")
+// Vendor-Neutral Standalone Minimal SoC Wrapper for Legv7Embedded ("Radix-Embedded3")
 //
 // Features:
 // - 100% Vendor-Neutral Synthesizable SystemVerilog-2012 (Zero Xilinx/Intel
@@ -160,7 +160,7 @@ module embedded3_soc #(
     end
 
     // =========================================================================
-    // 3. Clean-Room Embedded3 Processor Core Instance
+    // 3. Clean-Room Radix-Embedded3 Processor Core Instance
     // =========================================================================
     embedded3_core #(
         .PATENT_EPOCH(PATENT_EPOCH),

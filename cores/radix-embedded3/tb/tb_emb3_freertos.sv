@@ -1,10 +1,10 @@
 `timescale 1ns / 1ps
 ////////////////////////////////////////////////////////////////////////////////
 // Project: Leg RISC Open Source Project — Leg v7
-// Release: Leg2026-3
+// Release: Leg2026-4
 // File:    tb_emb3_freertos.sv
 // Self-Checking Testbench running unmodified FreeRTOS V11.1.0 (GCC/ARM_CM3)
-// on Embedded3 MCU SoC (3 tasks + 3-level nested IRQ0/IRQ1/PendSV/SysTick)
+// on Radix-Embedded3 MCU SoC (3 tasks + 3-level nested IRQ0/IRQ1/PendSV/SysTick)
 //
 // SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
 ////////////////////////////////////////////////////////////////////////////////
@@ -70,7 +70,7 @@ module tb_emb3_freertos;
         for (int i = 0; i < 32; i++) exc_entries[i] = 0;
         repeat (8) @(posedge clk);
         rst_n = 1'b1;
-        $display("=== Embedded3 + unmodified FreeRTOS V11.1.0 (GCC/ARM_CM3) ===");
+        $display("=== Radix-Embedded3 + unmodified FreeRTOS V11.1.0 (GCC/ARM_CM3) ===");
         while (cyc < MAX_CYCLES && !fw_pass && !fw_fail) begin
             @(posedge clk);
             if (cyc % 400_000 == 0) dump(0);
@@ -93,7 +93,7 @@ module tb_emb3_freertos;
             $finish;
         end else begin
             $display("RESULT: FREERTOS FAIL");
-            $fatal(1, "Embedded3 FreeRTOS verification failed.");
+            $fatal(1, "Radix-Embedded3 FreeRTOS verification failed.");
         end
     end
 endmodule

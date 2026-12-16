@@ -1,6 +1,6 @@
 CAPI=2:
-name: leg-risc:legv7:embedded3:2026.3
-description: "Leg RISC Open Source Project — Leg v7: Embedded3 Clean-Room 32-bit T16/T32 Microcontroller Core & FreeRTOS MCU SoC (Release Leg2026-3)"
+name: leg-risc:radix:embedded3:2026.4
+description: "Leg RISC Open Source Project — Leg Radix Family: Radix-Embedded3 Clean-Room 32-bit T16/T32 Microcontroller Core & FreeRTOS MCU SoC (Release Leg2026-4)"
 license: Apache-2.0
 
 filesets:
@@ -11,6 +11,7 @@ filesets:
       - rtl/legv7_a32_decoder.sv
       - rtl/legv7_t32_decoder.sv
       - rtl/embedded3_core.sv
+      - rtl/radix_embedded3_core.sv
     file_type: systemVerilogSource
 
   rtl_soc_baremetal:
@@ -47,7 +48,7 @@ targets:
   default: &default_target
     filesets:
       - rtl_core
-    toplevel: embedded3_core
+    toplevel: radix_embedded3_core
     parameters:
       - PATENT_EPOCH
 

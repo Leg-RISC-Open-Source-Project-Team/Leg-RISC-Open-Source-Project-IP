@@ -1,9 +1,9 @@
 {
   "project": "Leg RISC Open Source Project",
   "repository": "Leg-RISC-Open-Source-Project-IP",
-  "core": "Embedded3",
-  "isa_profile": "Legv7Embedded (Clean-Room ARMv7-M T16/T32 Compatible)",
-  "release_tag": "Leg2026-3",
+  "core": "Radix-Embedded3",
+  "isa_profile": "Legv7Embedded (Clean-Room v7-M T16/T32 Compatible)",
+  "release_tag": "Leg2026-4",
   "release_date": "2026-12-17",
   "license": "Apache-2.0",
   "patent_epoch_default": 2026,
@@ -44,5 +44,6 @@
     "suites": 28,
     "nvic_basepri_pendsv_stkalign_match": "106/106 steps (3,159/3,159 checks = 100.000%)",
     "post_rc01_rc02_rc03_fixes_applied": true
-  }
+  },
+  "core_family": "Leg Radix"
 }

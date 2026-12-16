@@ -1,14 +1,14 @@
-# Legv7 `Embedded3` Technical Reference Manual (TRM) — English Reference
+# Legv7 `Radix-Embedded3` Technical Reference Manual (TRM) — English Reference
 
 - **Working Group**: Leg RISC Open Source Project (`Leg-RISC-Open-Source-Project-Team`)
-- **Repository Path**: `cores/embedded3/` · **Release**: **`Leg2026-3`** · **License**: `Apache-2.0`
-- **Language Navigation**: [**简体中文（完整版 / Full Chinese Spec）**](./EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · **English** · [**日本語**](./EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md)
+- **Repository Path**: `cores/radix-embedded3/` · **Release**: **`Leg2026-4`** · **License**: `Apache-2.0`
+- **Language Navigation**: [**简体中文（完整版 / Full Chinese Spec）**](./RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · **English** · [**日本語**](./RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md)
 
 ---
 
 ## 1. Architecture & Clean-Room Patent Baseline
 
-**`Embedded3`** is a 100% vendor-neutral, clean-room 32-bit Harvard microcontroller IP core written in **IEEE 1800-2012 SystemVerilog**, implementing the **`Legv7Embedded`** profile (`T16`/`T32` mixed 16/32-bit instruction stream, binary-compatible with `arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb` and unmodified **FreeRTOS-Kernel `portable/GCC/ARM_CM3/port.c`**).
+**`Radix-Embedded3`** is a 100% vendor-neutral, clean-room 32-bit Harvard microcontroller IP core written in **IEEE 1800-2012 SystemVerilog**, implementing the **`Legv7Embedded`** profile (`T16`/`T32` mixed 16/32-bit instruction stream, binary-compatible with `arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb` and unmodified **FreeRTOS-Kernel `portable/GCC/ARM_CM3/port.c`**).
 
 - **Native Micro-Op Architecture**: Decodes `T16`/`T32` directly into internal `leg_uop_t` packets with zero RISC-V translation layer.
 - **Clean-Room Patent Safeguards (`PATENT_EPOCH = 2026`)**:
@@ -42,7 +42,7 @@
 
 ## 3. Exception Model & `LegVIC` Private Peripheral Bus (`0xE000_E000`)
 
-`Embedded3` implements **4 priority bits (`PRIO_MASK = 8'hF0`, 16 preemption levels `0x00..0xF0`)** across `#11 SVCall`, `#14 PendSV`, `#15 SysTick`, and `#16..#23 External IRQ0..IRQ7` (plus fixed-priority `#1 Reset` and `#3 HardFault`). Writing `0xFF` to `NVIC_IPR` reads back **`0xF0`**, passing FreeRTOS `configASSERT` hardware priority-bit auto-detection out of the box.
+`Radix-Embedded3` implements **4 priority bits (`PRIO_MASK = 8'hF0`, 16 preemption levels `0x00..0xF0`)** across `#11 SVCall`, `#14 PendSV`, `#15 SysTick`, and `#16..#23 External IRQ0..IRQ7` (plus fixed-priority `#1 Reset` and `#3 HardFault`). Writing `0xFF` to `NVIC_IPR` reads back **`0xF0`**, passing FreeRTOS `configASSERT` hardware priority-bit auto-detection out of the box.
 
 | Address | Register | Access | Reset | Description |
 | :---: | :--- | :---: | :---: | :--- |
@@ -53,7 +53,7 @@
 | `0xE000_E200` / `E280` | `NVIC_ISPR0` / `ICPR0` | R/W1S/C | `0x0000_0000` | `[7:0]` Set / clear pending state for `IRQ7..IRQ0` |
 | `0xE000_E300` | `NVIC_IABR0` | RO | `0x0000_0000` | `[7:0]` Active status bitmap for `IRQ7..IRQ0` |
 | `0xE000_E400..E404` | `NVIC_IPR0..IPR1` | R/W (Byte) | `0x0000_0000` | Byte-accessible priority registers for `IRQ0..IRQ7` (`bits[7:4]` implemented) |
-| `0xE000_ED00` | `SCB_CPUID` | RO | `0x4C07_C230` | Clean-room `Legv7 Embedded3` CPUID |
+| `0xE000_ED00` | `SCB_CPUID` | RO | `0x4C07_C230` | Clean-room `Legv7 Radix-Embedded3` CPUID |
 | `0xE000_ED04` | `SCB_ICSR` | R/W | `0x0000_0000` | `[28] PENDSVSET`, `[27] PENDSVCLR`, `[26] PENDSTSET`, `[25] PENDSTCLR`, `[20:12] VECTPENDING`, `[8:0] VECTACTIVE` |
 | `0xE000_ED08` | `SCB_VTOR` | R/W | `INIT_VTOR` | `[31:7]` Vector table base offset |
 | `0xE000_ED0C` | `SCB_AIRCR` | R/W | `0xFA05_0000` | Write requires `VECTKEY = 0x05FA` to update `[10:8] PRIGROUP` |

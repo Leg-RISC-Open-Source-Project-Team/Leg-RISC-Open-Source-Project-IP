@@ -35,7 +35,7 @@
 #define configUSE_TIMERS                         0
 #define configCHECK_HANDLER_INSTALLATION         1
 
-/* Cortex-M interrupt priorities: 4 implemented bits (NVIC reads back 0xF0) */
+/* Legv7Embedded / Radix-Embedded3 interrupt priorities: 4 implemented bits (LegVIC reads back 0xF0) */
 #define configPRIO_BITS                          4
 #define configLIBRARY_LOWEST_INTERRUPT_PRIORITY  15
 #define configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY 5

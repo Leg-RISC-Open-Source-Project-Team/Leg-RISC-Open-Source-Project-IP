@@ -1,0 +1,58 @@
+CAPI=2:
+name: leg-risc:radix:max9:2026.7
+description: "Leg RISC Open Source Project — Leg Radix Family: Radix-Max9 Clean-Room 2-Wide Out-of-Order Superscalar Application Processor & Zynq Linux SoC (Release Leg2026-7)"
+license: Apache-2.0
+
+filesets:
+  rtl_core:
+    files:
+      - rtl/legv7_pkg.sv
+      - rtl/legv7_alu_shifter.sv
+      - rtl/legv7_a32_decoder.sv
+      - rtl/legv7_t32_decoder.sv
+      - rtl/legv7_vfp_unit.sv
+      - rtl/max9_core.sv
+      - rtl/radix_max9_core.sv
+    file_type: systemVerilogSource
+
+  rtl_soc:
+    files:
+      - rtl/max9_soc.sv
+    file_type: systemVerilogSource
+
+  tb:
+    files:
+      - tb/tb_max9.sv
+      - sw/baremetal/max9_rom.hex: {file_type: user, copyto: sw/baremetal/max9_rom.hex}
+    file_type: systemVerilogSource
+
+parameters:
+  PATENT_EPOCH:
+    datatype: int
+    default: 2026
+    paramtype: vlogparam
+    description: "Statutory patent expiration baseline year (default 2026)"
+
+targets:
+  default:
+    filesets: [rtl_core]
+    toplevel: radix_max9_core
+    parameters: [PATENT_EPOCH]
+
+  lint:
+    filesets: [rtl_core, rtl_soc]
+    toplevel: max9_soc
+    default_tool: verilator
+    tools:
+      verilator:
+        mode: lint-only
+        verilator_options: [-Wall, -Wno-fatal]
+
+  sim:
+    filesets: [rtl_core, rtl_soc, tb]
+    toplevel: tb_max9
+    default_tool: verilator
+    tools:
+      verilator:
+        mode: binary
+        verilator_options: [--timing, -Wall, -Wno-fatal]

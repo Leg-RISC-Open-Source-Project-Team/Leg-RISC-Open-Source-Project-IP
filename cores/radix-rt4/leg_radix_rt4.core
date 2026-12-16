@@ -1,0 +1,57 @@
+CAPI=2:
+name: leg-risc:radix:rt4:2026.7
+description: "Leg RISC Open Source Project — Leg Radix Family: Radix-RT4 Clean-Room 2-Wide In-Order Superscalar Hard Real-Time Core (Release Leg2026-7)"
+license: Apache-2.0
+
+filesets:
+  rtl_core:
+    files:
+      - rtl/legv7_pkg.sv
+      - rtl/legv7_alu_shifter.sv
+      - rtl/legv7_a32_decoder.sv
+      - rtl/legv7_t32_decoder.sv
+      - rtl/rt4_core.sv
+      - rtl/radix_rt4_core.sv
+    file_type: systemVerilogSource
+
+  rtl_soc:
+    files:
+      - rtl/rt4_soc.sv
+    file_type: systemVerilogSource
+
+  tb:
+    files:
+      - tb/tb_rt4.sv
+      - sw/baremetal/rt4_rom.hex: {file_type: user, copyto: sw/baremetal/rt4_rom.hex}
+    file_type: systemVerilogSource
+
+parameters:
+  PATENT_EPOCH:
+    datatype: int
+    default: 2026
+    paramtype: vlogparam
+    description: "Statutory patent expiration baseline year (default 2026)"
+
+targets:
+  default:
+    filesets: [rtl_core]
+    toplevel: radix_rt4_core
+    parameters: [PATENT_EPOCH]
+
+  lint:
+    filesets: [rtl_core, rtl_soc]
+    toplevel: rt4_soc
+    default_tool: verilator
+    tools:
+      verilator:
+        mode: lint-only
+        verilator_options: [-Wall, -Wno-fatal]
+
+  sim:
+    filesets: [rtl_core, rtl_soc, tb]
+    toplevel: tb_rt4
+    default_tool: verilator
+    tools:
+      verilator:
+        mode: binary
+        verilator_options: [--timing, -Wall, -Wno-fatal]

@@ -1,0 +1,41 @@
+{
+  "project": "Leg RISC Open Source Project",
+  "repository": "Leg-RISC-Open-Source-Project-IP",
+  "core_family": "Leg Radix",
+  "core": "Radix-RT4",
+  "isa_profile": "Legv7RT (Clean-Room v7-R A32/T32 Hard Real-Time Compatible)",
+  "release_tag": "Leg2026-7",
+  "release_date": "2026-12-17",
+  "license": "Apache-2.0",
+  "patent_epoch_default": 2026,
+  "rtl_standard": "IEEE 1800-2012 (SystemVerilog-2012, 100% Vendor-Neutral Core Layer)",
+  "performance": {
+    "theoretical_peak_ipc": 2.0,
+    "baremetal_kernel_ipc": 1.602,
+    "baremetal_fullsuite_ipc": 1.441,
+    "coremark_a32_per_mhz": 3.9183,
+    "coremark_t32_per_mhz": 3.7447,
+    "fiq_issue_latency_cycles": {
+      "samples": 10511,
+      "min": 1,
+      "max": 10,
+      "avg": 2.43,
+      "jitter": 9
+    }
+  },
+  "silicon_verification": {
+    "board": "Mizar Z7 (AMD/Xilinx Zynq-7000 xc7z020clg400-2)",
+    "core_clock_mhz": 6.25,
+    "slice_luts": 22002,
+    "flip_flops": 2819,
+    "dsp48e1": 10,
+    "post_route_wns_ns": 18.235,
+    "jtag_signature": "0xA704CAFE"
+  },
+  "four_gate_acceptance": {
+    "gate1_7mode_nested_fiq_irq_svc": "PASS (2,865 FIQ + 1,164 IRQ + 800 SVC, 0 crosstalk)",
+    "gate2_8region_pmsav7_mpu": "PASS (9/9 positive/negative XN/RO/SRD/Priv faults & resume)",
+    "gate3_coremark_and_freertos_crx": "PASS (Official CoreMark CRC 0x72be + Unmodified FreeRTOS ARM_CRx_No_GIC -marm/-mthumb)",
+    "gate4_fiq_wcet_jitter": "PASS (10,511 samples, 1..10 cyc issue latency)"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "project": "Leg RISC Open Source Project",
+  "repository": "Leg-RISC-Open-Source-Project-IP",
+  "core_family": "Leg Radix",
+  "core": "Radix-Max9",
+  "isa_profile": "Legv7Max (Clean-Room v7-A A32/T32 + VMSAv7 MMU + VFPv3-D16 Compatible)",
+  "release_tag": "Leg2026-7",
+  "release_date": "2026-12-17",
+  "license": "Apache-2.0",
+  "patent_epoch_default": 2026,
+  "rtl_standard": "IEEE 1800-2012 (SystemVerilog-2012, 100% Vendor-Neutral Core Layer)",
+  "performance": {
+    "theoretical_peak_ipc": 2.0,
+    "baremetal_kernel_ipc": 1.918,
+    "baremetal_fullsuite_ipc": 1.244
+  },
+  "silicon_verification": {
+    "board": "Mizar Z7 (AMD/Xilinx Zynq-7000 xc7z020clg400-2)",
+    "core_clock_mhz": 6.25,
+    "slice_luts": 51549,
+    "logic_luts": 46877,
+    "lutrams": 4672,
+    "flip_flops": 10023,
+    "dsp48e1": 12,
+    "post_route_wns_ns": 18.011,
+    "post_route_whs_ns": 0.137,
+    "jtag_signature": "0xA909CAFE",
+    "va_pa_alias_readback": "0xABCD1234 (3x 2-level PTW)",
+    "vfpv3_s1_readback": "0x40B40000 (5.625f)"
+  },
+  "linux_vmm_and_qemu_verification": {
+    "qemu_11_1_0_mmu_cow_lockstep": "227/227 steps 0 PC divergence (99.986% register match)",
+    "zynq_s_axi_hp0_64mb_ddr3_linux_soc": "PASS (0x4C4E5839 'LNX9', StageMask 0xFF: TTBR0/TTBR1 N=1 0xC0000000 high-half + MODE_USR /init EABI SVC + 4KB COW fault/copy/re-exec + FPEXC.EN lazy VFPv3 + LDREX/STREX under 14 timer IRQs)"
+  }
+}

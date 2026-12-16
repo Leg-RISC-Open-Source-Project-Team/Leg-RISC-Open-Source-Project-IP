@@ -1,0 +1,22 @@
+name: Radix-RT4 RTL Lint & Simulation Regression
+
+on:
+  push:
+    paths: ['cores/radix-rt4/**']
+  pull_request:
+    paths: ['cores/radix-rt4/**']
+
+jobs:
+  verilator-regression:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cores/radix-rt4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Verilator
+        run: sudo apt-get update && sudo apt-get install -y verilator
+      - name: Lint & Run Radix-RT4 Self-Checking Testbench
+        run: |
+          verilator --binary --timing -sv -Wno-fatal -f tb/filelist.f --top-module tb_rt4
+          ./obj_dir/Vtb_rt4

@@ -1,0 +1,95 @@
+/dts-v1/;
+
+/*
+ * legv7_max9_zynq.dts
+ * Mainline ARMv7-A Linux Device Tree for Legv7Max ("Max9" 2-Wide OoO Core)
+ * hosted in Zynq-7020 PL and backed by a dedicated 64MB PS DDR3 slice
+ * (0x10000000..0x13FFFFFF) over processing_system7 S_AXI_HP0.
+ */
+
+/ {
+    model = "Legv7Max Max9 2-Wide OoO ARMv7-A SoC on Mizar Z7 (xc7z020)";
+    compatible = "legv7,max9-zynq-soc", "arm,armv7";
+    #address-cells = <1>;
+    #size-cells = <1>;
+    interrupt-parent = <&intc>;
+
+    chosen {
+        bootargs = "console=ttyS0,115200 earlycon=uart8250,mmio32,0xf0000000 rdinit=/init loglevel=8";
+        stdout-path = "serial0:115200n8";
+    };
+
+    aliases {
+        serial0 = &uart0;
+    };
+
+    cpus {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        cpu@0 {
+            device_type = "cpu";
+            compatible = "arm,cortex-a9", "arm,armv7";
+            reg = <0>;
+            clock-frequency = <50000000>;
+            i-cache-size = <64>;
+            i-cache-line-size = <8>;
+            i-cache-sets = <8>;
+            d-cache-size = <32>;
+            d-cache-line-size = <4>;
+            d-cache-sets = <8>;
+        };
+    };
+
+    /* 64MB Dedicated Physical DDR3 Window via Zynq PS7 S_AXI_HP0 */
+    memory@10000000 {
+        device_type = "memory";
+        reg = <0x10000000 0x04000000>;
+    };
+
+    clocks {
+        sys_clk: clock-50mhz {
+            compatible = "fixed-clock";
+            #clock-cells = <0>;
+            clock-frequency = <50000000>;
+            clock-output-names = "max9_sys_clk";
+        };
+    };
+
+    soc@f0000000 {
+        compatible = "simple-bus";
+        #address-cells = <1>;
+        #size-cells = <1>;
+        ranges = <0xf0000000 0xf0000000 0x00010000>;
+
+        intc: interrupt-controller@f0002000 {
+            compatible = "legv7,max9-intc";
+            interrupt-controller;
+            #interrupt-cells = <1>;
+            reg = <0xf0002000 0x1000>;
+        };
+
+        timer0: timer@f0001000 {
+            compatible = "legv7,max9-tick-timer";
+            reg = <0xf0001000 0x1000>;
+            interrupts = <0>;
+            clocks = <&sys_clk>;
+        };
+
+        uart0: serial@f0000000 {
+            compatible = "ns16550a";
+            reg = <0xf0000000 0x1000>;
+            reg-shift = <2>;
+            reg-io-width = <4>;
+            current-speed = <115200>;
+            clock-frequency = <50000000>;
+            interrupts = <1>;
+            status = "okay";
+        };
+
+        sysctrl@f0003000 {
+            compatible = "legv7,max9-sysctrl";
+            reg = <0xf0003000 0x1000>;
+        };
+    };
+};

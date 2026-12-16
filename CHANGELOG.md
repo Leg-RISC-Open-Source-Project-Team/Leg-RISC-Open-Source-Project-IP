@@ -4,6 +4,14 @@
 
 ---
 
+## [`Leg2026-7`] — 2026-12-17
+
+- **正式开源发布 `Radix-RT4` 与 `Radix-Max9` 全套处理器 IP 核、Zynq DDR3 Linux SoC 及三语技术参考手册（`Leg Radix` 三核家族全员开源完成）**：
+  - **[`cores/radix-rt4/`](./cores/radix-rt4/)（`Legv7RT` 顺序双发射硬实时核）**：发布 `radix_rt4_core.sv` / `rt4_core.sv`、单周期 `ITCM`/`DTCM` 参考 SoC `rt4_soc.sv`、自检测试台 `tb_rt4.sv` / `tb_rt4_accept.sv`、四关硬实体验收源码、FuseSoC 描述文件 `leg_radix_rt4.core` 及中/英/日《Radix-RT4 技术参考手册》（[`RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md`](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md)）；
+  - **[`cores/radix-max9/`](./cores/radix-max9/)（`Legv7Max` 乱序双发射应用核 + Zynq `S_AXI_HP0` Linux SoC）**：发布紧耦合单芯片乱序核心 `radix_max9_core.sv` / `max9_core.sv`（Mizar Z7 实板 `1.918 IPC`）与多周期总线握手的完整 **Zynq `S_AXI_HP0` 64MB DDR3 Linux SoC**（[`linux_soc/`](./cores/radix-max9/linux_soc/)：含 `max9_zynq_linux_soc.sv`、Vivado BD 脚本、主线 Linux 设备树 `legv7_max9_zynq.dts`、内核级 VMM + `/init` + `COW` + `FPEXC.EN` 惰性 VFP 验收固件与测试台）及中/英/日《Radix-Max9 技术参考手册》（[`RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md`](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md)）。
+
+---
+
 ## [`Leg2026-6`] — 2026-12-17
 
 - 更新 **`Radix-RT4`** 四关硬实体验收全部通过数据：7 模式分组寄存器 `2,865` 次异步 `FIQ` 嵌套零串扰、CP15 8 区 `PMSAv7` MPU 正反向故障与恢复 `9/9` 通过、官方 CoreMark `A32` **`3.9183 CoreMark/MHz`** / `T32` **`3.7447 CoreMark/MHz`**（CRC 验证通过）、未修改 FreeRTOS V11.1.0 `GCC/ARM_CRx_No_GIC` (`-marm` 内核 + `-mthumb` 任务) 通过、`10,511` 次 `FIQ` 响应延迟 `1~10` 拍。

@@ -10,7 +10,7 @@
 [**简体中文**](./README.md) · [**English**](./README.en.md) · **日本語**
 
 [![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--4-2563EB)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--5-2563EB)](./CHANGELOG.md)
 [![Radix-Embedded3](https://img.shields.io/badge/Radix--Embedded3-Released_(RTL_%2B_TRM)-059669)](./cores/radix-embedded3/)
 [![Upstream ISA](https://img.shields.io/badge/ISA_Spec-Leg_v7-16A34A)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.ja.md)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](./LICENSE)
@@ -60,4 +60,4 @@
 | :---: | :--- | :---: | :---: | :--- | :---: |
 | **[`Radix-Embedded3`](./cores/radix-embedded3/)** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **PASS** (`0xE303CAFE` & `0x50415353`) | **未改変 FreeRTOS V11.1.0 実機連続 888.69 万サイクル 14/14 PASS** (`0.724` IPC, `HardFault=0`) + QEMU 11.1.0 NVIC ロックステップ 100% 一致 | **公開済み ([`cores/radix-embedded3`](./cores/radix-embedded3/))** |
 | **`Radix-RT4`** | `22,002` Slice LUT (`41.36%`) · `2,819` FF · `10` DSP | `WNS +18.24 ns` | **PASS** (`0xA704CAFE`) | 7モード多重 `FIQ`、8領域 MPU 違反／復帰、CoreMark (`A32`/`T32`)・`FIQ` ジッタ測定実行中 | 検収待ち |
-| **`Radix-Max9`** | 省面積化 2命令 OoO (`51,761` LUT / `10,023` FF) | 配線中 | `.bit` 生成中 | QEMU `cortex-a9` 2段 `VMSAv7` MMU + COW 227ステップ完全一致 PASS；Zynq `AXI_HP0` DDR3 Linux 起動系検証中 | 検収待ち |
+| **`Radix-Max9`** | `51,549` Slice LUT (`96.90%`) · `10,023` FF · `12` DSP | `WNS +18.01 ns` | **PASS** (`0xA909CAFE`, **`1.918 IPC`**) | QEMU `cortex-a9` MMU+COW 227ステップ完全一致 PASS；Zynq `S_AXI_HP0` 64MB DDR3 Linux VMM + `/init` + COW + 遅延 VFP PASS (`0x4C4E5839`) | 検収待ち |

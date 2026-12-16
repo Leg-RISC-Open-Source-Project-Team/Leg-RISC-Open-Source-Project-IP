@@ -10,12 +10,12 @@
 [**简体中文**](./README.md) · [**English**](./README.en.md) · **日本語**
 
 [![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--2-2563EB)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--3-2563EB)](./CHANGELOG.md)
+[![Embedded3](https://img.shields.io/badge/Embedded3-Released_(RTL_%2B_TRM)-059669)](./cores/embedded3/)
 [![Upstream ISA](https://img.shields.io/badge/ISA_Spec-Leg_v7-16A34A)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.ja.md)
-[![RTL Standard](https://img.shields.io/badge/RTL-SystemVerilog--2012-0284C7)](#クリーンルーム-ip-コア仕様一覧)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](./LICENSE)
 
-[**ワーキンググループ首頁**](https://github.com/Leg-RISC-Open-Source-Project-Team) · [**上流 ISA・特許ロードマップ倉庫**](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.ja.md) · [**特許・商標ポリシー**](./PATENT_AND_TRADEMARK_POLICY.md)
+[**ワーキンググループ首頁**](https://github.com/Leg-RISC-Open-Source-Project-Team) · [**`Embedded3` RTL ディレクトリ**](./cores/embedded3/) · [**`Embedded3` 技術リファレンスマニュアル**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) · [**上流 ISA リポジトリ**](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.ja.md) · [**特許・商標ポリシー**](./PATENT_AND_TRADEMARK_POLICY.md)
 
 </div>
 
@@ -31,13 +31,22 @@
 
 ---
 
+## 公開済み IP コア：`Embedded3` (`Leg2026-3`)
+
+> **`Embedded3` は QEMU 11.1.0 ロックステップ検証、ベアメタル実機検証、および Mizar Z7 (`xc7z020-2`) 実機上での未改変 FreeRTOS V11.1.0 連続 888.69 万サイクル稼働試験（14/14 PASS）を完了し、正式公開されました！**
+> - **コア＆リファレンス SoC RTL**：[`cores/embedded3/rtl/`](./cores/embedded3/rtl/)（`embedded3_core.sv`、`embedded3_mcu_soc.sv`、`embedded3_soc.sv`）
+> - **テクニカルリファレンスマニュアル (TRM)**：[**日本語リファレンス**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) · [**中国語完全版**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [**English**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md)
+> - **テストベンチ・FreeRTOS デモ・FPGA 実機スクリプト**：[`cores/embedded3/tb/`](./cores/embedded3/tb/) · [`cores/embedded3/sw/freertos_demo/`](./cores/embedded3/sw/freertos_demo/) · [`cores/embedded3/fpga/mizar_z7/`](./cores/embedded3/fpga/mizar_z7/)
+
+---
+
 ## クリーンルーム IP コア仕様一覧
 
-| 項目 | `Embedded3` | `RT4` | `Max9` |
+| 項目 | [`Embedded3`](./cores/embedded3/) | `RT4` | `Max9` |
 | :--- | :--- | :--- | :--- |
 | **対応プロファイル** | `Legv7Embedded`（v7-M 相当） | `Legv7RT`（v7-R 相当） | `Legv7Max`（v7-A 相当） |
 | **フロントエンド** | ハーフワード整列フェッチ + 単発 `T16`/`T32` | 64-bit フェッチ + 2命令 `A32`/`T32` | 64-bit フェッチ + 2命令 `A32`/`T32` + 64エントリ `gshare`/BTB |
-| **実行パイプライン** | 3段ハーバード順不同なし + マイクロシーケンサ | 2命令インオーダ・スーパスカラ（`ALU+ALU` / `DTCM LDR+ALU` / `ALU+分岐`） | **2命令アウトオブオーダ**（Tomasulo RAT + 8エントリ ROB + 4並列実行パイプ + 2命令同時リタイア） |
+| **実行パイプライン** | 3段ハーバード + 0ウェイト `LDR` + Store-to-Load バイパス + マイクロシーケンサ | 2命令インオーダ・スーパスカラ（`ALU+ALU` / `DTCM LDR+ALU` / `ALU+分岐`） | **2命令アウトオブオーダ**（Tomasulo RAT + 8エントリ ROB + 4並列実行パイプ + 2命令同時リタイア） |
 | **メモリ・保護機構** | 0ウェイト・ハーバード命令／データバス | 単一サイクル `ITCM`/`DTCM` + 8領域 `PMSAv7` MPU | ダイレクトマップ・ライトスルー 0ウェイト L1 + 8エントリ TLB + 2段ハードウェア `VMSAv7` PTW |
 | **演算・浮動小数点** | バレルシフタ ALU + 32/64b 乗算 + `SDIV`/`UDIV` | `SDIV`/`UDIV` + `QADD`/`QDADD` 飽和 DSP | 整数 ALU×2 + パイプライン乗算 + **32レジスタ IEEE-754 `VFPv3-D16`** |
 | **理論ピーク IPC** | **`1.000 IPC`** | **`2.000 IPC`** | **`2.000 IPC`** |
@@ -49,6 +58,6 @@
 
 | IP コア | `xc7z020-2` リソース使用量 | 配線後タイミング | FPGA 実機 JTAG 検証 | OS・ロックステップ高負荷試験 | RTL マージ状態 |
 | :---: | :--- | :---: | :---: | :--- | :---: |
-| **`Embedded3`** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **PASS** (`0xE303CAFE`) | 未改変 **FreeRTOS V11.1.0** 3タスク＋3重割り込みネスト 185万サイクル 14/14 PASS、実機ビットストリーム合成中 | 検収待ち |
-| **`RT4`** | `~20,331` Logic LUT (`~38.2%`) · `2,439` FF · `10` DSP | `WNS +18.24 ns` | **PASS** (`0xA704CAFE`) | 7モード多重 `FIQ`、8領域 MPU 違反／復帰、CoreMark (`A32`/`T32`)・`FIQ` ジッタ測定実行中 | 検収待ち |
-| **`Max9`** | 省面積化 2命令 OoO ビットストリーム合成中 | 配置配線中 | `.bit` 生成中 | QEMU `cortex-a9` ロックステップ、`VMSAv7` 高位 VA トランポリン／COW・Zynq `AXI_HP0` DDR3 Linux 起動系検証中 | 検収待ち |
+| **[`Embedded3`](./cores/embedded3/)** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **PASS** (`0xE303CAFE` & `0x50415353`) | **未改変 FreeRTOS V11.1.0 実機連続 888.69 万サイクル 14/14 PASS** (`0.724` IPC, `HardFault=0`) + QEMU 11.1.0 NVIC ロックステップ 100% 一致 | **公開済み ([`cores/embedded3`](./cores/embedded3/))** |
+| **`RT4`** | `22,002` Slice LUT (`41.36%`) · `2,819` FF · `10` DSP | `WNS +18.24 ns` | **PASS** (`0xA704CAFE`) | 7モード多重 `FIQ`、8領域 MPU 違反／復帰、CoreMark (`A32`/`T32`)・`FIQ` ジッタ測定実行中 | 検収待ち |
+| **`Max9`** | 省面積化 2命令 OoO (`51,761` LUT / `10,023` FF) | 配線中 | `.bit` 生成中 | QEMU `cortex-a9` 2段 `VMSAv7` MMU + COW 227ステップ完全一致 PASS；Zynq `AXI_HP0` DDR3 Linux 起動系検証中 | 検収待ち |

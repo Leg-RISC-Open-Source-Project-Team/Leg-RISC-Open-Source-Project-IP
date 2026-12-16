@@ -1,0 +1,48 @@
+{
+  "project": "Leg RISC Open Source Project",
+  "repository": "Leg-RISC-Open-Source-Project-IP",
+  "core": "Embedded3",
+  "isa_profile": "Legv7Embedded (Clean-Room ARMv7-M T16/T32 Compatible)",
+  "release_tag": "Leg2026-3",
+  "release_date": "2026-12-17",
+  "license": "Apache-2.0",
+  "patent_epoch_default": 2026,
+  "rtl_standard": "IEEE 1800-2012 (SystemVerilog-2012, 100% Vendor-Neutral Core Layer)",
+  "performance": {
+    "theoretical_peak_ipc": 1.0,
+    "baremetal_kernel_ipc": 0.879,
+    "baremetal_fullsuite_ipc": 0.764,
+    "freertos_sustained_os_ipc": 0.724
+  },
+  "silicon_verification": {
+    "board": "Mizar Z7 (AMD/Xilinx Zynq-7000 xc7z020clg400-2)",
+    "core_clock_mhz": 6.25,
+    "baremetal_utilization": {
+      "logic_luts": 8537,
+      "lutrams": 1536,
+      "flip_flops": 1555,
+      "dsp48e1": 10,
+      "post_route_wns_ns": 18.534,
+      "jtag_signature": "0xE303CAFE"
+    },
+    "freertos_mcu_soc_utilization": {
+      "slice_luts_incl_16kb_rom_16kb_sram": 18880,
+      "flip_flops": 2898,
+      "dsp48e1": 10,
+      "post_route_wns_ns": 18.122,
+      "os_version": "Unmodified FreeRTOS-Kernel V11.1.0 (GCC/ARM_CM3/port.c)",
+      "live_silicon_cycles": 8886904,
+      "retired_instructions": 2660704,
+      "exceptions_handled": 7944,
+      "checks_mask": "0x3FFF (14/14)",
+      "jtag_signature": "0x50415353 (PASS)",
+      "hardfaults": 0
+    }
+  },
+  "qemu_lockstep_verification": {
+    "golden_model": "QEMU 11.1.0 (-machine lm3s6965evb -cpu cortex-m3)",
+    "suites": 28,
+    "nvic_basepri_pendsv_stkalign_match": "106/106 steps (3,159/3,159 checks = 100.000%)",
+    "post_rc01_rc02_rc03_fixes_applied": true
+  }
+}

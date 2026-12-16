@@ -10,12 +10,12 @@
 [**简体中文**](./README.md) · **English** · [**日本語**](./README.ja.md)
 
 [![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--2-2563EB)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--3-2563EB)](./CHANGELOG.md)
+[![Embedded3](https://img.shields.io/badge/Embedded3-Released_(RTL_%2B_TRM)-059669)](./cores/embedded3/)
 [![Upstream ISA](https://img.shields.io/badge/ISA_Spec-Leg_v7-16A34A)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.en.md)
-[![RTL Standard](https://img.shields.io/badge/RTL-SystemVerilog--2012-0284C7)](#clean-room-ip-core-specifications)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](./LICENSE)
 
-[**Working Group Homepage**](https://github.com/Leg-RISC-Open-Source-Project-Team) · [**Upstream ISA & Patent Roadmap Repo**](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.en.md) · [**Patent & Trademark Policy**](./PATENT_AND_TRADEMARK_POLICY.md)
+[**Working Group Homepage**](https://github.com/Leg-RISC-Open-Source-Project-Team) · [**`Embedded3` RTL Directory**](./cores/embedded3/) · [**`Embedded3` Technical Reference Manual**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**Upstream ISA Repo**](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA/blob/main/README.en.md) · [**Patent & Trademark Policy**](./PATENT_AND_TRADEMARK_POLICY.md)
 
 </div>
 
@@ -27,17 +27,26 @@ This repository hosts the **native, clean-room processor hardware IP cores** of 
 
 - **100% Native Clean-Room Microarchitecture**: Built around an internal fixed-width micro-op (`leg_uop_t`) with zero RV32 dependency; all scoreboards, Tomasulo register rename tables, Smith-Pleszkun ROB, MMU/MPU walkers, and interrupt controllers are designed from scratch from textbook computer architecture literature and expired patents.
 - **100% Vendor-Neutral RTL**: Written in pure SystemVerilog-2012 with zero vendor hard-macro primitives inside core modules—portable directly across **Xilinx Zynq-7000 (`xc7z020`)**, **Intel Arria 10 (`10AX115H`)**, and ASIC synthesis flows.
-- **Silicon-First Acceptance Gate**: Every core undergoes **QEMU instruction-by-instruction lockstep + physical FPGA JTAG readback + unmodified OS torture testing (FreeRTOS / Linux)** prior to RTL merge.
+- **Silicon-First Acceptance Gate**: Every core undergoes **QEMU instruction-by-instruction lockstep + physical FPGA JTAG readback + unmodified OS torture testing (FreeRTOS / Linux)** prior to RTL release.
+
+---
+
+## Released Core: `Embedded3` (`Leg2026-3`)
+
+> **`Embedded3` has passed full QEMU 11.1.0 lockstep, bare-metal silicon benchmarking, and 8.89M live silicon cycles of unmodified FreeRTOS V11.1.0 (`GCC/ARM_CM3/port.c`) on Mizar Z7 (`xc7z020-2`), and is now officially released!**
+> - **Core & Reference SoC RTL**: [`cores/embedded3/rtl/`](./cores/embedded3/rtl/) (`embedded3_core.sv`, `embedded3_mcu_soc.sv`, `embedded3_soc.sv`)
+> - **Technical Reference Manual (TRM)**: [**English Reference**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**Full Chinese Spec**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [**日本語**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md)
+> - **Testbenches, FreeRTOS Demo & FPGA Flow**: [`cores/embedded3/tb/`](./cores/embedded3/tb/) · [`cores/embedded3/sw/freertos_demo/`](./cores/embedded3/sw/freertos_demo/) · [`cores/embedded3/fpga/mizar_z7/`](./cores/embedded3/fpga/mizar_z7/)
 
 ---
 
 ## Clean-Room IP Core Specifications
 
-| Dimension | `Embedded3` | `RT4` | `Max9` |
+| Dimension | [`Embedded3`](./cores/embedded3/) | `RT4` | `Max9` |
 | :--- | :--- | :--- | :--- |
 | **Target Profile** | `Legv7Embedded` (v7-M class) | `Legv7RT` (v7-R class) | `Legv7Max` (v7-A class) |
 | **Frontend** | Halfword-aligned fetch + 1-wide `T16`/`T32` | 64-bit fetch + 2-wide `A32`/`T32` | 64-bit fetch + 2-wide `A32`/`T32` + 64-entry `gshare`/BTB |
-| **Execution Engine** | In-order 3-stage Harvard + burst micro-sequencer | 2-wide in-order superscalar (`ALU+ALU` / `DTCM LDR+ALU` / `ALU+Branch`) | **2-wide out-of-order** (Tomasulo RAT + 8-entry ROB + 4 execution pipes + 2-wide in-order retire) |
+| **Execution Engine** | In-order 3-stage Harvard + 0-wait `LDR` + Store-to-Load bypass + micro-sequencer | 2-wide in-order superscalar (`ALU+ALU` / `DTCM LDR+ALU` / `ALU+Branch`) | **2-wide out-of-order** (Tomasulo RAT + 8-entry ROB + 4 execution pipes + 2-wide in-order retire) |
 | **Memory & Protection** | Zero-wait Harvard instruction/data buses | Single-cycle `ITCM`/`DTCM` + 8-region `PMSAv7` MPU | Direct-mapped write-through 0-wait L1 + 8-entry TLB + 2-level hardware `VMSAv7` PTW |
 | **Arithmetic & FPU** | Barrel-shift ALU + 32/64b MUL + `SDIV`/`UDIV` | `SDIV`/`UDIV` + `QADD`/`QDADD` saturating DSP | Dual integer ALUs + pipelined MUL + **32-reg IEEE-754 `VFPv3-D16`** |
 | **Theoretical Peak IPC** | **`1.000 IPC`** | **`2.000 IPC`** | **`2.000 IPC`** |
@@ -49,6 +58,6 @@ This repository hosts the **native, clean-room processor hardware IP cores** of 
 
 | Core | Post-Route `xc7z020-2` Utilization | Post-Route Timing | Physical FPGA JTAG Test | OS & Lockstep Stress Verification | RTL Merge |
 | :---: | :--- | :---: | :---: | :--- | :---: |
-| **`Embedded3`** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **PASSED** (`0xE303CAFE`) | Unmodified **FreeRTOS V11.1.0** 3-task + 3-level nested IRQ 1.85M-cycle 14/14 sim PASS; silicon bitstream building | Pending sign-off |
-| **`RT4`** | `~20,331` Logic LUT (`~38.2%`) · `2,439` FF · `10` DSP | `WNS +18.24 ns` | **PASSED** (`0xA704CAFE`) | 7-mode nested `FIQ`, 8-region MPU fault/recovery, CoreMark (`A32`/`T32`) & `FIQ` WCET running | Pending sign-off |
-| **`Max9`** | Area-trimmed 2-wide OoO bitstream building | In implementation | Building `.bit` | QEMU `cortex-a9` lockstep, `VMSAv7` high-VA trampoline/COW & Zynq `AXI_HP0` DDR3 Linux subsystem verifying | Pending sign-off |
+| **[`Embedded3`](./cores/embedded3/)** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **PASSED** (`0xE303CAFE` & `0x50415353`) | **8.89M live silicon cycles of unmodified FreeRTOS V11.1.0 (`14/14` PASS, `0.724` IPC, `0` HardFault)** + 100% QEMU 11.1.0 NVIC lockstep | **Released ([`cores/embedded3`](./cores/embedded3/))** |
+| **`RT4`** | `22,002` Slice LUT (`41.36%`) · `2,819` FF · `10` DSP | `WNS +18.24 ns` | **PASSED** (`0xA704CAFE`) | 7-mode nested `FIQ`, 8-region MPU fault/recovery, CoreMark (`A32`/`T32`) & `FIQ` WCET running | Pending sign-off |
+| **`Max9`** | Area-trimmed 2-wide OoO (`51,761` LUT / `10,023` FF) | Routing | Building `.bit` | QEMU 11.1.0 `cortex-a9` 2-level `VMSAv7` MMU + COW 227/227 steps PASS; Zynq `AXI_HP0` DDR3 Linux subsystem verifying | Pending sign-off |

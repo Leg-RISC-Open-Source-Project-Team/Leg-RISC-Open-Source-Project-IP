@@ -1,0 +1,33 @@
+name: Embedded3 RTL Lint & Simulation Regression
+
+on:
+  push:
+    paths:
+      - 'cores/embedded3/**'
+  pull_request:
+    paths:
+      - 'cores/embedded3/**'
+
+jobs:
+  verilator-regression:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cores/embedded3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Verilator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator
+      - name: Lint Embedded3 Core & MCU SoC
+        run: |
+          verilator --lint-only -sv -Wall -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM -Wno-DECLFILENAME \
+            rtl/legv7_pkg.sv rtl/legv7_alu_shifter.sv rtl/legv7_a32_decoder.sv rtl/legv7_t32_decoder.sv \
+            rtl/embedded3_core.sv rtl/embedded3_mcu_soc.sv --top-module embedded3_mcu_soc
+      - name: Run Bare-Metal Self-Checking Testbench
+        run: |
+          verilator --binary --timing -sv -Wno-fatal \
+            rtl/legv7_pkg.sv rtl/legv7_alu_shifter.sv rtl/legv7_a32_decoder.sv rtl/legv7_t32_decoder.sv \
+            rtl/embedded3_core.sv rtl/embedded3_soc.sv tb/tb_embedded3.sv --top-module tb_embedded3
+          ./obj_dir/Vtb_embedded3

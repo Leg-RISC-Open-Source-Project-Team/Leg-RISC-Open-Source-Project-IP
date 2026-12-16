@@ -10,12 +10,12 @@
 **简体中文** · [**English**](./README.en.md) · [**日本語**](./README.ja.md)
 
 [![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--2-2563EB)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--3-2563EB)](./CHANGELOG.md)
+[![Embedded3](https://img.shields.io/badge/Embedded3-Released_(RTL_%2B_TRM)-059669)](./cores/embedded3/)
 [![Upstream ISA](https://img.shields.io/badge/ISA_Spec-Leg_v7-16A34A)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA)
-[![RTL Standard](https://img.shields.io/badge/RTL-SystemVerilog--2012-0284C7)](#三颗原生净室-ip-核架构规格)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](./LICENSE)
 
-[**工作组首页**](https://github.com/Leg-RISC-Open-Source-Project-Team) · [**上游 ISA 与专利路线图仓库**](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA) · [**专利与商标合规政策**](./PATENT_AND_TRADEMARK_POLICY.md)
+[**工作组首页**](https://github.com/Leg-RISC-Open-Source-Project-Team) · [**`Embedded3` 源码目录**](./cores/embedded3/) · [**`Embedded3` 技术参考手册 (TRM)**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [**上游 ISA 仓库**](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA) · [**专利与商标合规政策**](./PATENT_AND_TRADEMARK_POLICY.md)
 
 </div>
 
@@ -27,7 +27,16 @@
 
 - **100% 原生净室微架构**：内部统一采用无 RV32 依赖的定长微操作 `leg_uop_t`，所有流水线、记分牌、Tomasulo 寄存器重命名、Smith-Pleszkun ROB、MMU/MPU 与中断控制器均基于公有领域经典体系结构论文与已失效专利独立编写；
 - **100% 厂商中立 RTL**：核心层纯标准 SystemVerilog-2012，零厂商硬核原语耦合，可无缝面向 **Xilinx Zynq-7000 (`xc7z020`)**、**Intel Arria 10 (`10AX115H`)** 及 ASIC 流程综合；
-- **先实板与系统验收、后开源合入**：每颗 IP 核必须先通过 **QEMU 黄金模型逐指令锁步 + 物理 FPGA 实板 JTAG 硬件回读 + 真实操作系统（FreeRTOS / Linux）拷打验收**，验收签收后推入对应 `rtl/` 目录。
+- **先实板与系统验收、后开源合入**：每颗 IP 核必须先通过 **QEMU 黄金模型逐指令锁步 + 物理 FPGA 实板 JTAG 硬件回读 + 真实操作系统（FreeRTOS / Linux）拷打验收**，验收签收后正式推入 `cores/` 目录。
+
+---
+
+## 已发布 IP 核：`Embedded3` (`Leg2026-3`)
+
+> **`Embedded3` 已完成全套裸机、QEMU 11.1.0 锁步与 Mizar Z7 物理硅片 888.69 万拍未修改版 FreeRTOS V11.1.0 烤机验收并正式开源发布！**
+> - **核心与参考 SoC RTL**：[`cores/embedded3/rtl/`](./cores/embedded3/rtl/)（含 `embedded3_core.sv`、`embedded3_mcu_soc.sv`、`embedded3_soc.sv`）
+> - **完整技术参考手册（TRM）**：[**中文完整版**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [**English**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**日本語**](./cores/embedded3/docs/EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md)
+> - **自检测试台与 FreeRTOS 固件**：[`cores/embedded3/tb/`](./cores/embedded3/tb/) · [`cores/embedded3/sw/freertos_demo/`](./cores/embedded3/sw/freertos_demo/) · [`cores/embedded3/fpga/mizar_z7/`](./cores/embedded3/fpga/mizar_z7/)
 
 ---
 
@@ -35,19 +44,19 @@
 
 ```mermaid
 flowchart TD
-    ISA["上游规范：Leg-RISC-Open-Source-Project-ISA<br/>(PATENT_EPOCH = 2026)"] --> E3["Embedded3<br/>Legv7Embedded · 3 级哈佛 MCU 核"]
-    ISA --> R4["RT4<br/>Legv7RT · 顺序双发射硬实时核"]
-    ISA --> M9["Max9<br/>Legv7Max · 乱序双发射应用处理器核"]
+    ISA["上游规范：Leg-RISC-Open-Source-Project-ISA<br/>(PATENT_EPOCH = 2026)"] --> E3["Embedded3 (已开源发布)<br/>Legv7Embedded · 3 级哈佛 MCU 核"]
+    ISA --> R4["RT4 (验收中)<br/>Legv7RT · 顺序双发射硬实时核"]
+    ISA --> M9["Max9 (验收中)<br/>Legv7Max · 乱序双发射应用处理器核"]
 ```
 
-| 指标维度 | `Embedded3` | `RT4` | `Max9` |
+| 指标维度 | [`Embedded3`](./cores/embedded3/) | `RT4` | `Max9` |
 | :--- | :--- | :--- | :--- |
 | **架构配置** | `Legv7Embedded`（对标 v7-M） | `Legv7RT`（对标 v7-R） | `Legv7Max`（对标 v7-A） |
 | **前端取指与译码** | 跨字半字对齐 + 单路 `T16`/`T32` | 64-bit 取指 + 双路 `A32`/`T32` | 64-bit 取指 + 双路 `A32`/`T32` + 64 项 `gshare`/BTB |
-| **发射与执行管线** | 顺序单发射 + 多字访存/异常微序列器 | 顺序双发射（`ALU+ALU` / `DTCM LDR+ALU` / `ALU+分支`） | **乱序双发射**（三域 Tomasulo RAT + 8 项 ROB + 4 并发执行管道 + 双按序退休） |
+| **发射与执行管线** | 顺序单发射 + 零等待 `LDR` + 写后读前递 + 微序列器 | 顺序双发射（`ALU+ALU` / `DTCM LDR+ALU` / `ALU+分支`） | **乱序双发射**（三域 Tomasulo RAT + 8 项 ROB + 4 并发执行管道 + 双按序退休） |
 | **存储与保护** | 零等待哈佛指令/数据总线 | 单周期 `ITCM`/`DTCM` + 8 区 `PMSAv7` MPU | 直映写通零等待 L1 + 8 项 TLB + 二级硬件 `VMSAv7` PTW |
 | **算术与浮点** | 桶形移位 ALU + 32/64b MUL + 硬件 `SDIV`/`UDIV` | 含 `SDIV`/`UDIV` + `QADD`/`QDADD` 饱和 DSP | 双整数 ALU + 流水线 MUL + **32 寄存器 IEEE-754 `VFPv3-D16`** |
-| **异常与中断** | `MSP`/`PSP` + `LegVIC`（`SysTick`/`PendSV`/`BASEPRI` + 8 字自动压栈） | 7 特权模式 + 独立 `FIQ`（`R8_fiq–R14_fiq`） | 8 特权模式（含初代 `SMC` `MODE_MON`）+ 精确 `DFSR`/`DFAR` |
+| **异常与中断** | `MSP`/`PSP` + `LegVIC`（`SysTick`/`PendSV`/高 4 位 `BASEPRI` + 8 字自动对齐压栈） | 7 特权模式 + 独立 `FIQ`（`R8_fiq–R14_fiq`） | 8 特权模式（含初代 `SMC` `MODE_MON`）+ 精确 `DFSR`/`DFAR` |
 | **理论峰值 IPC** | **`1.000 IPC`** | **`2.000 IPC`** | **`2.000 IPC`** |
 | **实测算子持续 IPC** | **`0.879 IPC`** (`225 inst / 256 cyc`) | **`1.602 IPC`** (`258 inst / 161 cyc`) | **`1.918 IPC`** (`257 inst / 134 cyc`，4KB 页表开启下) |
 
@@ -57,9 +66,9 @@ flowchart TD
 
 | IP 核 | `xc7z020-2` 资源占用（单核实测） | 布线后时序 | 物理 FPGA 实板 JTAG 验证 | 系统软件与锁步压力验收 | RTL 合入状态 |
 | :---: | :--- | :---: | :---: | :--- | :---: |
-| **`Embedded3`** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **已通过** (`0xE303CAFE`) | 未修改版 **FreeRTOS V11.1.0** 三任务 + 3 层中断嵌套 185 万拍 14/14 仿真通过，实板烧录中 | 待签收推入 |
-| **`RT4`** | `~20,331` Logic LUT (`~38.2%`) · `2,439` FF · `10` DSP | `WNS +18.24 ns` | **已通过** (`0xA704CAFE`) | 7 模式嵌套 `FIQ`、8 区 MPU 正反向踩雷、CoreMark (`A32`/`T32`) 与 `FIQ` WCET 统计运行中 | 待签收推入 |
-| **`Max9`** | 双发射乱序裁剪优化版综合中（目标 `<90%` Slice LUT） | 综合布线中 | 比特流构建中 | QEMU `cortex-a9` 锁步、`VMSAv7` 高半区跳板/COW 与 Zynq `AXI_HP0` DDR3 Linux 引导子系统验证中 | 待签收推入 |
+| **[`Embedded3`](./cores/embedded3/)** | `8,537` Logic LUT (`16.05%`) · `1,555` FF · `10` DSP | `WNS +18.53 ns` | **已通过** (`0xE303CAFE` & `0x50415353`) | **实板运行未修改版 FreeRTOS V11.1.0 超 888.69 万拍 14/14 零故障通过** (`0.724` OS IPC) + QEMU 11.1.0 NVIC 锁步 100% 一致 | **已开源发布 ([`cores/embedded3`](./cores/embedded3/))** |
+| **`RT4`** | `22,002` Slice LUT (`41.36%`) · `2,819` FF · `10` DSP | `WNS +18.24 ns` | **已通过** (`0xA704CAFE`) | 7 模式嵌套 `FIQ`、8 区 MPU 正反向踩雷、CoreMark (`A32`/`T32`) 与 `FIQ` WCET 验收中 | 待签收推入 |
+| **`Max9`** | 双发射乱序裁剪优化版（`51,761` LUT / `10,023` FF） | 布线生成中 | 比特流构建中 | QEMU `cortex-a9` 二级 `VMSAv7` MMU + COW 227 步零偏离通过；Zynq `AXI_HP0` DDR3 Linux 引导子系统验证中 | 待签收推入 |
 
 > 下阶段扩展目标平台：**Intel Arria 10 GX 1150 (`10AX115H`)**（`427,200` ALMs / `1,518` 原生硬核 FP32 DSP，支持单芯片部署 `4×Max9 SMP + 2×RT4 + 1×Embedded3` 完整异构集群）。
 
@@ -69,5 +78,6 @@ flowchart TD
 
 | 版本 / 提交标识 | 日期 | 说明 |
 | :---: | :---: | :--- |
+| **`Leg2026-3`** | 2026-12-17 | **正式发布 `Embedded3` 处理器 IP 核 RTL、FreeRTOS 参考 MCU SoC、自检测试台、Mizar Z7 实板脚本及中/英/日《Embedded3 技术参考手册 (TRM)》** |
 | **`Leg2026-2`** | 2026-12-17 | 新增中 / 英 / 日三语架构规格与验收看板主页（`README.md` · `README.en.md` · `README.ja.md`） |
-| **`Leg2026-1`** | 2026-12-17 | 建立独立原生净室处理器 IP 核仓库 `Leg-RISC-Open-Source-Project-IP`，发布三核微架构规格与实板验收看板（RTL 待实板验收签收后合入） |
+| **`Leg2026-1`** | 2026-12-17 | 建立独立原生净室处理器 IP 核仓库 `Leg-RISC-Open-Source-Project-IP`，发布三核微架构规格与实板验收看板 |

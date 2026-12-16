@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 ////////////////////////////////////////////////////////////////////////////////
-// Project: Leg RISC Open Source Project — Leg11-MPCore (Leg v6 / Legv6SMP)
+// Project: Leg RISC Open Source Project — Radix-Max0 (ARM11 MPCore-Class) (Leg v6 / Legv6SMP)
 // Module:  leg11_core
 // Clean-Room ARM11 MPCore-Class Symmetric Multiprocessor CPU Core, engineered
 // on the backward-compatible Leg v7 clean-room microarchitectural foundation.
@@ -9,7 +9,7 @@
 // - Full A32 + T16/T32 Interworking ISA (-mcpu=arm11mpcore & Leg v7 compatible)
 // - 7 Banked Processor Modes (USR, FIQ R8-R14, IRQ, SVC, ABT, UND, SYS)
 // - Authentic ARM11 MPCore + v7 CP15 System Control:
-//     * MIDR  (c0,c0,0) = 0x4C0F_B024 ('L', Leg11-MPCore r0p4)
+//     * MIDR  (c0,c0,0) = 0x4C0F_B024 ('L', Radix-Max0 (ARM11 MPCore-Class) r0p4)
 //     * MPIDR (c0,c0,5) = {1'b1, 21'd0, 2'(NUM_CORES-1), 6'd0, 2'(CORE_ID)}
 //     * CBAR  (opc1=4, c15,c0,0) = PERIPHBASE (default 0x1F00_0000)
 //     * SCTLR (M, C, I, V), ACTLR (SMP bit[6]), TTBR0, DACR, DFSR/DFAR, VBAR
@@ -21,7 +21,7 @@
 // SPDX-License-Identifier: Apache-2.0
 ////////////////////////////////////////////////////////////////////////////////
 
-module leg11_core
+module radix_max0_core
     import legv7_pkg::*;
 #(
     parameter int          CORE_ID      = 0,
@@ -29,7 +29,8 @@ module leg11_core
     parameter int          PATENT_EPOCH = 2026,
     parameter logic [31:0] RESET_PC     = 32'h0000_0000,
     parameter logic [31:0] PERIPHBASE   = 32'h1F00_0000,
-    parameter bit          ENABLE_VFP   = 1'b1
+    parameter bit          ENABLE_VFP   = 1'b1,
+    parameter bit          ALLOW_HW_DIV = 1'b1
 )(
     input  logic        clk,
     input  logic        rst_n,
@@ -280,9 +281,9 @@ module leg11_core
     end
 
     leg_uop_t a32_uop, t32_uop, dec_uop;
-    leg11_a32_decoder #(
+    radix_max0_a32_decoder #(
         .PATENT_EPOCH (PATENT_EPOCH),
-        .ALLOW_HW_DIV (1'b1),
+        .ALLOW_HW_DIV (ALLOW_HW_DIV),
         .ALLOW_VFP    (ENABLE_VFP)
     ) u_a32_dec (
         .instr (ibus_rdata0),
@@ -293,7 +294,7 @@ module leg11_core
 
     legv7_t32_decoder #(
         .PATENT_EPOCH (PATENT_EPOCH),
-        .ALLOW_HW_DIV (1'b1),
+        .ALLOW_HW_DIV (ALLOW_HW_DIV),
         .ALLOW_VFP    (ENABLE_VFP)
     ) u_t32_dec (
         .hw0      (fetch_hw0),
@@ -318,7 +319,7 @@ module leg11_core
         alu_ra = read_gpr(dec_uop.ra);
     end
 
-    legv7_alu_shifter #(.ENABLE_MUL(1'b1), .ENABLE_DIV(1'b1)) u_alu (
+    legv7_alu_shifter #(.ENABLE_MUL(1'b1), .ENABLE_DIV(ALLOW_HW_DIV)) u_alu (
         .uop        (dec_uop),
         .rn_val     (alu_rn),
         .rm_val     (alu_rm),
@@ -333,15 +334,22 @@ module leg11_core
 
     logic [31:0] vfp_res;
     logic [3:0]  vfp_nzcv_out;
-    legv7_vfp_unit u_vfp (
-        .op             (dec_uop.vfp_op),
-        .vd_in          (vfp_s[dec_uop.vfp_vd]),
-        .vn_in          (vfp_s[dec_uop.vfp_vn]),
-        .vm_in          (vfp_s[dec_uop.vfp_vm]),
-        .fpscr_nzcv_in  (fpscr_nzcv),
-        .res_f32        (vfp_res),
-        .fpscr_nzcv_out (vfp_nzcv_out)
-    );
+    generate
+        if (ENABLE_VFP) begin : gen_vfp
+            legv7_vfp_unit u_vfp (
+                .op             (dec_uop.vfp_op),
+                .vd_in          (vfp_s[dec_uop.vfp_vd]),
+                .vn_in          (vfp_s[dec_uop.vfp_vn]),
+                .vm_in          (vfp_s[dec_uop.vfp_vm]),
+                .fpscr_nzcv_in  (fpscr_nzcv),
+                .res_f32        (vfp_res),
+                .fpscr_nzcv_out (vfp_nzcv_out)
+            );
+        end else begin : gen_no_vfp
+            assign vfp_res       = 32'd0;
+            assign vfp_nzcv_out  = fpscr_nzcv;
+        end
+    endgenerate
 
     // Effective Virtual Address & Data MMU Lookup
     logic [31:0] ls_offset, ls_eff_va, ls_wb_va;
@@ -889,7 +897,7 @@ module leg11_core
                                                 cp_v = PERIPHBASE;
                                             end else begin
                                                 case ({dec_uop.cp_crn, dec_uop.cp_crm, dec_uop.cp_opc2})
-                                                    {4'd0, 4'd0, 3'd0}: cp_v = 32'h4C0F_B024; // Leg11-MPCore MIDR
+                                                    {4'd0, 4'd0, 3'd0}: cp_v = 32'h4C0F_B024; // Radix-Max0 (ARM11 MPCore-Class) MIDR
                                                     {4'd0, 4'd0, 3'd1}: cp_v = 32'h8004_8004; // Cache Type
                                                     {4'd0, 4'd0, 3'd5}: cp_v = {1'b1, 21'd0, 2'(NUM_CORES-1), 6'd0, 2'(CORE_ID)}; // MPIDR
                                                     {4'd1, 4'd0, 3'd0}: cp_v = cp15_sctlr;

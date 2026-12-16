@@ -1,6 +1,6 @@
 {
   "project": "Leg RISC Open Source Project",
-  "ip_name": "Leg11-MPCore",
+  "ip_name": "Radix-Max0",
   "profile": "Legv6SMP (v7-Compatible Design)",
   "counterpart_class": "ARM11 MPCore-Like 1..4 Core Cache-Coherent SMP Application Processor",
   "midr": "0x4C0FB024",

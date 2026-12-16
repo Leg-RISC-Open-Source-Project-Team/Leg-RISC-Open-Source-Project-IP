@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 ////////////////////////////////////////////////////////////////////////////////
-// Project: Leg RISC Open Source Project — Leg11-MPCore (Leg v6 / Legv6SMP)
+// Project: Leg RISC Open Source Project — Radix-Max0 (ARM11 MPCore-Class) (Leg v6 / Legv6SMP)
 // Module:  leg11_a32_decoder
 // Clean-Room Leg v6 + Leg v7 Backward-Compatible A32 Instruction Decoder
 // Supports -mcpu=arm11mpcore and -mcpu=cortex-a9 A32 integer, media, sync,
@@ -9,7 +9,7 @@
 // SPDX-License-Identifier: Apache-2.0
 ////////////////////////////////////////////////////////////////////////////////
 
-module leg11_a32_decoder
+module radix_max0_a32_decoder
     import legv7_pkg::*;
 #(
     parameter int PATENT_EPOCH = 2026,
@@ -128,4 +128,24 @@ module leg11_a32_decoder
         end
     end
 
+endmodule
+
+// Backward-compatible module alias
+module leg11_a32_decoder
+    import legv7_pkg::*;
+#(
+    parameter int PATENT_EPOCH = 2026,
+    parameter bit ALLOW_HW_DIV = 1'b1,
+    parameter bit ALLOW_VFP    = 1'b1
+)(
+    input  logic [31:0] instr,
+    input  logic [31:0] pc,
+    input  logic        cin,
+    output leg_uop_t    uop
+);
+    radix_max0_a32_decoder #(
+        .PATENT_EPOCH(PATENT_EPOCH),
+        .ALLOW_HW_DIV(ALLOW_HW_DIV),
+        .ALLOW_VFP   (ALLOW_VFP)
+    ) u_impl (.*);
 endmodule

@@ -4,13 +4,21 @@
 
 ---
 
+## [`Leg2026-10`] — 2026-12-17
+
+- **`ARM11 MPCore` 级多核应用处理器正式纳入 `Leg Radix` 统一命名规范：`Radix-Max0`**：
+  - 核心目录与模块全面迁移为 [`cores/radix-max0/`](./cores/radix-max0/)（`radix_max0_core.sv`、`radix_max0_cluster.sv`、`radix_max0_a32_decoder.sv`、FuseSoC `leg:radix:max0:1.0.0`），并提供向后兼容别名包装；
+  - 中/英/日三语技术参考手册升级为 `RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.{md,en.md,ja.md}`，同步更新全仓链接与工作组主页。
+
+---
+
 ## [`Leg2026-9`] — 2026-12-17
 
-- **正式开源发布多核一致性互联 IP `LegFabric-MC`（完成 `Radix-Embedded3` 2–4 核集群验证）及基于 `Leg v7` 向下兼容超集底座设计的 `Leg v6` 全系列核心（`Radix-Embedded0` M0 · `Radix-Embedded0Plus` M0+ · `Leg11-MPCore`）**：
+- **正式开源发布多核一致性互联 IP `LegFabric-MC`（完成 `Radix-Embedded3` 2–4 核集群验证）及基于 `Leg v7` 向下兼容超集底座设计的 `Leg v6` 全系列核心（`Radix-Embedded0` M0 · `Radix-Embedded0Plus` M0+ · `Radix-Max0`）**：
   - **[`cores/leg-fabric-mc/`](./cores/leg-fabric-mc/)（2..8 核共享一致性互联与 2/3/4 核 `Radix-Embedded3` SMP 集群）**：实现零等待多口取指、4 体轮转交织纯 `RAM64M` 分布式共享 SRAM（含同拍跨核写后读字节前递）、全局硬件 `LDREX`/`STREX` 独占监视器、32 路硬件原子自旋锁、IPI 核间门铃中断矩阵与从核启动释放控制器；2 核（`1.609 IPC`）、3 核（`2.445 IPC`）、4 核（`3.298 IPC`）`Radix-Embedded3` 集群一次通过全部同步与归约校验（`0x4D435041`）；
   - **[`cores/radix-embedded0/`](./cores/radix-embedded0/)（`Leg v6` / `Legv6Embedded` M0 系列 MCU）**：`CPUID = 0x4C06_C200`，3 级顺序管线（`0.807 IPC`），高 2 位 `0xC0` 优先级 32-IRQ `LegVIC`，同时通过 `Leg v7` 向下兼容模式与严格 `v6-M` 模式验证（`0xE600CAFE`）；
   - **[`cores/radix-embedded0plus/`](./cores/radix-embedded0plus/)（`Leg v6` / `Legv6Embedded` M0+ 系列单/双核 MCU）**：`CPUID = 0x4C06_C601`，**2 级零气泡流水线**（单核 `0.977 IPC`，双核集群 **`1.906 IPC`**）、SRAM 动态可重定位 `SCB->VTOR`、**单周期直连 `IOPORT` (`0xD000_0000` 原子 `SET`/`CLR`/`XOR`)**、**8 区硬件 `PMSAv6` MPU** 以及 RP2040 级**双核 `Radix-Embedded0Plus` + `LegFabric-MC` SoC**（`0xE60BCAFE`）；
-  - **[`cores/leg11-mpcore/`](./cores/leg11-mpcore/)（`Leg v6` / `Legv6SMP` `ARM11 MPCore` 形态 1–4 核硬件缓存一致 SMP 集群）**：`MIDR = 0x4C0F_B024`，集成 `PERIPHBASE = 0x1F00_0000` 私有内存区（**`LegSCU` 跨核 L1 D-Cache 写侦听失效广播器 + 4 核全局独占监视器**、**`LegDIC` 三维 `SGI 0..15` / `PPI #29` / `SPI 32..63` 分布式中断控制器**、每核私有定时器与 64-bit 全局定时器）、二级硬件 `VMSAv6/v7` MMU 页表遍历与 32 寄存器硬件 VFP（含 `VCVT.F32.S32/U32`），`-mcpu=mpcore -mfpu=vfp -O2` 4 核 SMP 实测 **`2.706` 集群 IPC**、1,813 次跨核缓存行侦听失效零陈旧读（`0x114CCAFE`）。
+  - **[`cores/radix-max0/`](./cores/radix-max0/)（`Leg v6` / `Legv6SMP` `ARM11 MPCore` 形态 1–4 核硬件缓存一致 SMP 集群）**：`MIDR = 0x4C0F_B024`，集成 `PERIPHBASE = 0x1F00_0000` 私有内存区（**`LegSCU` 跨核 L1 D-Cache 写侦听失效广播器 + 4 核全局独占监视器**、**`LegDIC` 三维 `SGI 0..15` / `PPI #29` / `SPI 32..63` 分布式中断控制器**、每核私有定时器与 64-bit 全局定时器）、二级硬件 `VMSAv6/v7` MMU 页表遍历与 32 寄存器硬件 VFP（含 `VCVT.F32.S32/U32`），`-mcpu=mpcore -mfpu=vfp -O2` 4 核 SMP 实测 **`2.706` 集群 IPC**、1,813 次跨核缓存行侦听失效零陈旧读（`0x114CCAFE`）。
 
 ---
 

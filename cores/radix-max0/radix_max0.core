@@ -1,0 +1,21 @@
+CAPI=2:
+name: leg:radix:max0:1.0.0
+description: Clean-Room Leg v6 (v7-Compatible) Radix-Max0 (ARM11 MPCore-Class) 1-to-4-Core Cache-Coherent SMP Application Processor Cluster
+
+filesets:
+  rtl:
+    files:
+      - ../radix-embedded3/rtl/legv7_pkg.sv
+      - ../radix-embedded3/rtl/legv7_alu_shifter.sv
+      - ../radix-embedded3/rtl/legv7_a32_decoder.sv
+      - ../radix-embedded3/rtl/legv7_t32_decoder.sv
+      - ../radix-max9/rtl/legv7_vfp_unit.sv
+      - rtl/radix_max0_a32_decoder.sv
+      - rtl/radix_max0_core.sv
+      - rtl/radix_max0_cluster.sv
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: radix_max0_cluster

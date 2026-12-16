@@ -1,19 +1,19 @@
-# Leg11-MPCore（1–4 核硬件缓存一致 SMP 集群）技术参考手册（TRM）
+# Radix-Max0（1–4 核硬件缓存一致 SMP 集群）技术参考手册（TRM）
 
 > **工作组**：`Leg RISC Open Source Project`  
 > **架构代际**：`Leg v6` / `Legv6SMP`（`ARM11 MPCore` 形态，基于 `Leg v7` 向下兼容微架构设计）  
-> **核心模块**：`leg11_core.sv` · `leg11_a32_decoder.sv` · `leg11_mpcore_cluster.sv`  
+> **核心模块**：`radix_max0_core.sv` · `radix_max0_a32_decoder.sv` · `radix_max0_cluster.sv`  
 > **版本标签**：`Leg2026-9`（`Apache-2.0`）
 
 ---
 
 ## 1. 架构概览
 
-`Leg11-MPCore` 是面向多核对称多处理（SMP）场景构建的 1~4 核缓存一致应用处理器集群。依托 `Leg v7` 对 `v6K` 的天然向下兼容性，`Leg11-MPCore` 既完整复现了经典 `ARM11 MPCore` 私有内存区（`CBAR / PERIPHBASE = 0x1F00_0000`：集成 `LegSCU` 侦听控制单元、`LegDIC` 分布式中断控制器、每核私有定时器与全局 64-bit 定时器），又原生支持 `A32`/`T16`/`T32` 互通、2 级硬件 `VMSAv6/v7` MMU 页表遍历与 32 寄存器硬件 VFP 单精度浮点运算（可直接运行 `arm-none-eabi-gcc -mcpu=mpcore -mfpu=vfp` 与 `Leg v7` 二进制代码）。
+`Radix-Max0` 是面向多核对称多处理（SMP）场景构建的 1~4 核缓存一致应用处理器集群。依托 `Leg v7` 对 `v6K` 的天然向下兼容性，`Radix-Max0` 既完整复现了经典 `ARM11 MPCore` 私有内存区（`CBAR / PERIPHBASE = 0x1F00_0000`：集成 `LegSCU` 侦听控制单元、`LegDIC` 分布式中断控制器、每核私有定时器与全局 64-bit 定时器），又原生支持 `A32`/`T16`/`T32` 互通、2 级硬件 `VMSAv6/v7` MMU 页表遍历与 32 寄存器硬件 VFP 单精度浮点运算（可直接运行 `arm-none-eabi-gcc -mcpu=mpcore -mfpu=vfp` 与 `Leg v7` 二进制代码）。
 
 ```mermaid
 flowchart TD
-    subgraph CLUSTER["Leg11-MPCore Coherent SMP Cluster (1..4 Cores)"]
+    subgraph CLUSTER["Radix-Max0 Coherent SMP Cluster (1..4 Cores)"]
         CPU0["Leg11 Core 0<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
         CPU1["Leg11 Core 1<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
         CPU2["Leg11 Core 2<br/>MMU/TLB + 64-Line L1 D$ + VFP"]
@@ -27,7 +27,7 @@ flowchart TD
 
 ## 2. CP15 系统控制与私有内存区（`PERIPHBASE = 0x1F00_0000`）
 
-- **`MIDR` (`MRC p15, 0, Rd, c0, c0, 0`)**：`0x4C0F_B024`（`Leg11-MPCore`）；
+- **`MIDR` (`MRC p15, 0, Rd, c0, c0, 0`)**：`0x4C0F_B024`（`Radix-Max0`）；
 - **`MPIDR` (`MRC p15, 0, Rd, c0, c0, 5`)**：`[1:0]` 返回当前物理核心号 `0..3`，`[9:8]` 返回 `NUM_CORES - 1`；
 - **`CBAR` (`MRC p15, 4, Rd, c15, c0, 0`)**：返回私有内存区物理基址 `PERIPHBASE`（默认 `0x1F00_0000`）；
 - **`ACTLR.SMP` (`c1, c0, 1` bit `[6]`) + `SCTLR.C` (`c1, c0, 0` bit `[2]`)**：置位后该核心加入 `LegSCU` 硬件缓存一致性域（`SCU_CONFIG[7:4]` 实时反映 `0xF`）。
@@ -42,7 +42,7 @@ flowchart TD
 
 ---
 
-## 3. 4 核 `Leg11-MPCore` 一致性 SMP 仿真验收数据（`-mcpu=mpcore -mfpu=vfp -O2`）
+## 3. 4 核 `Radix-Max0` 一致性 SMP 仿真验收数据（`-mcpu=mpcore -mfpu=vfp -O2`）
 
 | 验收项目 | 实测硬件读回指标 | 结果 |
 | :--- | :--- | :---: |

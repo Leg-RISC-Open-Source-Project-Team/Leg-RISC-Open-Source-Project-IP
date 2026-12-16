@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 ////////////////////////////////////////////////////////////////////////////////
-// Project: Leg RISC Open Source Project — Leg11-MPCore (Leg v6 / Legv6SMP)
-// Module:  leg11_mpcore_cluster
+// Project: Leg RISC Open Source Project — Radix-Max0 (ARM11 MPCore-Class) (Leg v6 / Legv6SMP)
+// Module:  radix_max0_cluster
 // Clean-Room 1-to-4-Core Symmetric Multiprocessor Cluster SoC with Integrated
 // LegSCU (Hardware L1 D-Cache Coherency Snoop Broadcaster & Global Exclusive
 // Monitor), LegDIC (Distributed Interrupt Controller: SGI 0..15, PPI 29..30,
@@ -10,14 +10,15 @@
 // SPDX-License-Identifier: Apache-2.0
 ////////////////////////////////////////////////////////////////////////////////
 
-module leg11_mpcore_cluster #(
+module radix_max0_cluster #(
     parameter int          NUM_CORES    = 4,
     parameter int          PATENT_EPOCH = 2026,
     parameter logic [31:0] PERIPHBASE   = 32'h1F00_0000,
     parameter bit          ENABLE_VFP   = 1'b1,
+    parameter bit          ALLOW_HW_DIV = 1'b1,
     parameter int          ROM_WORDS    = 8192,  // 32 KB Boot ROM
     parameter int          SRAM_WORDS   = 16384, // 64 KB Coherent Shared RAM (0x2000_0000)
-    parameter string       ROM_HEX      = "sw/leg11_fw.hex"
+    parameter string       ROM_HEX      = "sw/max0_fw.hex"
 )(
     input  logic        clk,
     input  logic        rst_n,
@@ -101,7 +102,7 @@ module leg11_mpcore_cluster #(
         assign perf_ptw[g]    = 32'd0;
     end
 
-    for (genvar c = 0; c < NUM_CORES; c++) begin : gen_leg11_cores
+    for (genvar c = 0; c < NUM_CORES; c++) begin : gen_max0_cores
         // Instruction fetch supports both Boot ROM (0x0000_xxxx) and Coherent RAM (0x2000_xxxx)
         always_comb begin
             if (core_ibus_pa[c][31:28] == 4'h2) begin
@@ -131,13 +132,14 @@ module leg11_mpcore_cluster #(
             end
         end
 
-        leg11_core #(
+        radix_max0_core #(
             .CORE_ID      (c),
             .NUM_CORES    (NUM_CORES),
             .PATENT_EPOCH (PATENT_EPOCH),
             .RESET_PC     (32'h0000_0000),
             .PERIPHBASE   (PERIPHBASE),
-            .ENABLE_VFP   (ENABLE_VFP)
+            .ENABLE_VFP   (ENABLE_VFP),
+            .ALLOW_HW_DIV (ALLOW_HW_DIV)
         ) u_core (
             .clk              (clk),
             .rst_n            (core_rst_n[c]),

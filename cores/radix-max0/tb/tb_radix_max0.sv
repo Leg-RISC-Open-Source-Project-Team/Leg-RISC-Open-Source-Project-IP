@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-module tb_leg11_mpcore;
+module tb_radix_max0;
     logic clk = 1'b0, rst_n = 1'b0;
     always #5 clk = ~clk;
 
@@ -7,7 +7,7 @@ module tb_leg11_mpcore;
     logic [31:0] mon_rdata;
     logic        cluster_pass, cluster_fail;
 
-    leg11_mpcore_cluster #(.NUM_CORES(4)) u_dut (
+    radix_max0_cluster #(.NUM_CORES(4)) u_dut (
         .clk          (clk),
         .rst_n        (rst_n),
         .mon_addr     (mon_addr),
@@ -20,7 +20,7 @@ module tb_leg11_mpcore;
         logic [31:0] cyc, tot_inst, i0, i1, i2, i3, dchits, snoops, bcasts, ptws;
         logic [31:0] midr, cbar, scucfg, irq_stat, snoop_val, excl_cnt, vfp_par, vfp_ref;
         $display("========================================================================");
-        $display(" Leg RISC Open Source Project — 4-Core Leg11-MPCore Coherent SMP Test");
+        $display(" Leg RISC Open Source Project — 4-Core Radix-Max0 (MPCore) Coherent SMP Test");
         $display(" Verifying LegSCU L1 D$ Snooping, LegDIC SGI/PPI, VMSAv6/v7 MMU & VFP");
         $display("========================================================================");
         repeat (8) @(posedge clk);
@@ -34,8 +34,8 @@ module tb_leg11_mpcore;
             end
             if (cluster_fail) begin
                 mon_addr = 6'h20; #1;
-                $display("[FAIL] Leg11-MPCore failed with code 0x%08x at cycle %0d", mon_rdata, c);
-                $fatal(1, "Leg11-MPCore failed");
+                $display("[FAIL] Radix-Max0 (MPCore) failed with code 0x%08x at cycle %0d", mon_rdata, c);
+                $fatal(1, "Radix-Max0 (MPCore) failed");
             end
             if (cluster_pass) begin
                 repeat (4) @(posedge clk);
@@ -57,7 +57,7 @@ module tb_leg11_mpcore;
                 mon_addr = 6'h26; #1; excl_cnt  = mon_rdata;
                 mon_addr = 6'h27; #1; vfp_par   = mon_rdata;
                 mon_addr = 6'h28; #1; vfp_ref   = mon_rdata;
-                $display(" [PASS] 4-Core Leg11-MPCore Coherent SMP Cluster Verified 100%%!");
+                $display(" [PASS] 4-Core Radix-Max0 (MPCore) Coherent SMP Cluster Verified 100%%!");
                 $display("   Signature / MIDR / CBAR : 0x114CCAFE | MIDR=0x%08x | PERIPHBASE=0x%08x | SCU_CFG=0x%08x",
                          midr, cbar, scucfg);
                 $display("   LegDIC SGI & PPI #29    : SGI#5 Replies=%0d (expect 3) | Total Private Timer PPI#29=%0d (expect 4)",
@@ -72,6 +72,6 @@ module tb_leg11_mpcore;
                 $finish;
             end
         end
-        $fatal(1, "Leg11-MPCore simulation timed out");
+        $fatal(1, "Radix-Max0 (MPCore) simulation timed out");
     end
 endmodule

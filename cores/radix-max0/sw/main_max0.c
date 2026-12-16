@@ -231,6 +231,6 @@ int cpu0_smp_main(void) {
     SYS_MBOX(8) = ur.u;
     if (up.u != ur.u) { SYS_MBOX(0) = 0xFA110007u; return 1; }
 
-    SYS_MBOX(0) = 0x114CCAFEu; /* 4-Core Leg11-MPCore Coherent SMP PASS! */
+    SYS_MBOX(0) = 0x114CCAFEu; /* 4-Core Radix-Max0 Coherent SMP PASS! */
     return 0;
 }

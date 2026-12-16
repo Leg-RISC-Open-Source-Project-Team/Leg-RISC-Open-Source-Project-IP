@@ -1,0 +1,5 @@
+# Radix-Max0 (1–4 Core Cache-Coherent SMP Cluster) Technical Reference Manual
+
+> **Project**: `Leg RISC Open Source Project` · **Profile**: `Legv6SMP` (`ARM11 MPCore`-Class on backward-compatible `Leg v7` foundation) · **Release**: `Leg2026-9`
+
+`Radix-Max0` (`rtl/radix_max0_core.sv` + `rtl/radix_max0_cluster.sv`) is a clean-room 1-to-4-core cache-coherent symmetric multiprocessor featuring the architectural Private Memory Region at `CBAR / PERIPHBASE = 0x1F00_0000`: **`LegSCU`** (`+0x0000` 1-cycle L1 D-cache write-snoop invalidation broadcaster & 4-core Global Exclusive Monitor), **`LegDIC`** (`+0x0100` banked CPU interface & `+0x1000` Distributor with 3D per-source/per-target `SGI 0..15`, `PPI #29`, and `SPI 32..63`), **Per-CPU Private Timers** (`+0x0600`), **64-bit Global Timer** (`+0x0200`), **2-level `VMSAv6/v7` MMU**, and **32-register hardware VFP FP32**. Verified across 4 SMP cores with `-mcpu=mpcore -mfpu=vfp -O2` achieving **`2.706` Cluster IPC**, `1,813` hardware L1 D$ snoop invalidations, `1,200/1,200` coherent `LDREX`/`STREX` updates, and exact VFP parity (`0x114CCAFE` PASS).

@@ -39,13 +39,16 @@ module radix_embedded0_mcu_soc #(
 
     (* rom_style = "distributed" *) logic [31:0] rom_even [0:ROM_WORDS/2-1];
     (* rom_style = "distributed" *) logic [31:0] rom_odd  [0:ROM_WORDS/2-1];
-    (* ram_style = "distributed" *) logic [31:0] ram      [0:RAM_WORDS-1];
+    (* ram_style = "distributed" *) logic [7:0]  ram_b0   [0:RAM_WORDS-1];
+    (* ram_style = "distributed" *) logic [7:0]  ram_b1   [0:RAM_WORDS-1];
+    (* ram_style = "distributed" *) logic [7:0]  ram_b2   [0:RAM_WORDS-1];
+    (* ram_style = "distributed" *) logic [7:0]  ram_b3   [0:RAM_WORDS-1];
 
     initial begin
         for (int i = 0; i < ROM_WORDS/2; i++) begin rom_even[i] = 32'd0; rom_odd[i] = 32'd0; end
         if (ROM_EVEN_HEX != "") $readmemh(ROM_EVEN_HEX, rom_even);
         if (ROM_ODD_HEX  != "") $readmemh(ROM_ODD_HEX,  rom_odd);
-        for (int i = 0; i < RAM_WORDS; i++) ram[i] = 32'd0;
+        for (int i = 0; i < RAM_WORDS; i++) {ram_b3[i], ram_b2[i], ram_b1[i], ram_b0[i]} = 32'd0;
     end
 
     logic [31:0] imem_addr, ilo, ihi;
@@ -99,7 +102,7 @@ module radix_embedded0_mcu_soc #(
         logic [31:0]   rom_d, ram_d, per_d;
         dw    = draddr[RA+1:2];
         rom_d = dw[0] ? rom_odd[dw[RA-1:1]] : rom_even[dw[RA-1:1]];
-        ram_d = ram[draddr[MA+1:2]];
+        ram_d = {ram_b3[draddr[MA+1:2]], ram_b2[draddr[MA+1:2]], ram_b1[draddr[MA+1:2]], ram_b0[draddr[MA+1:2]]};
         per_d = 32'd0;
         case (draddr[15:12])
             4'h0: per_d = mbox[draddr[6:2]];
@@ -129,14 +132,10 @@ module radix_embedded0_mcu_soc #(
         endcase
     end
 
-    always_ff @(posedge clk) begin
-        if (dreq && dwe && daddr[31:28] == 4'h2) begin
-            if (dbe[0]) ram[daddr[MA+1:2]][7:0]   <= dwdata[7:0];
-            if (dbe[1]) ram[daddr[MA+1:2]][15:8]  <= dwdata[15:8];
-            if (dbe[2]) ram[daddr[MA+1:2]][23:16] <= dwdata[23:16];
-            if (dbe[3]) ram[daddr[MA+1:2]][31:24] <= dwdata[31:24];
-        end
-    end
+    always_ff @(posedge clk) if (dreq && dwe && daddr[31:28] == 4'h2 && dbe[0]) ram_b0[daddr[MA+1:2]] <= dwdata[7:0];
+    always_ff @(posedge clk) if (dreq && dwe && daddr[31:28] == 4'h2 && dbe[1]) ram_b1[daddr[MA+1:2]] <= dwdata[15:8];
+    always_ff @(posedge clk) if (dreq && dwe && daddr[31:28] == 4'h2 && dbe[2]) ram_b2[daddr[MA+1:2]] <= dwdata[23:16];
+    always_ff @(posedge clk) if (dreq && dwe && daddr[31:28] == 4'h2 && dbe[3]) ram_b3[daddr[MA+1:2]] <= dwdata[31:24];
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin

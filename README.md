@@ -7,8 +7,10 @@
 ### 原生净室（Clean-Room）Leg v7 处理器 IP 核与 SoC 验证平台
 *Vendor-Neutral SystemVerilog-2012 Processor IP Cores (`Embedded3` · `RT4` · `Max9`)*
 
+**简体中文** · [**English**](./README.en.md) · [**日本語**](./README.ja.md)
+
 [![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--1-2563EB)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--2-2563EB)](./CHANGELOG.md)
 [![Upstream ISA](https://img.shields.io/badge/ISA_Spec-Leg_v7-16A34A)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA)
 [![RTL Standard](https://img.shields.io/badge/RTL-SystemVerilog--2012-0284C7)](#三颗原生净室-ip-核架构规格)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](./LICENSE)
@@ -67,4 +69,5 @@ flowchart TD
 
 | 版本 / 提交标识 | 日期 | 说明 |
 | :---: | :---: | :--- |
+| **`Leg2026-2`** | 2026-12-17 | 新增中 / 英 / 日三语架构规格与验收看板主页（`README.md` · `README.en.md` · `README.ja.md`） |
 | **`Leg2026-1`** | 2026-12-17 | 建立独立原生净室处理器 IP 核仓库 `Leg-RISC-Open-Source-Project-IP`，发布三核微架构规格与实板验收看板（RTL 待实板验收签收后合入） |

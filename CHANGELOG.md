@@ -4,6 +4,12 @@
 
 ---
 
+## [`Leg2026-2`] — 2026-12-17
+
+- 新增中文（[`README.md`](./README.md)）、英文（[`README.en.md`](./README.en.md)）与日文（[`README.ja.md`](./README.ja.md)）三语架构与实板验收看板文档。
+
+---
+
 ## [`Leg2026-1`] — 2026-12-17
 
 - 建立 **Leg RISC Open Source Project** 独立原生净室处理器 IP 核仓库 `Leg-RISC-Open-Source-Project-IP`，与上游指令集规范仓 [`Leg-RISC-Open-Source-Project-ISA`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA) 解耦。

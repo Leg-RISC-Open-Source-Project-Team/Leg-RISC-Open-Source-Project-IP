@@ -1,0 +1,26 @@
+CAPI=2:
+name: legrisc:radix:embedded0plus:1.0.0
+description: Leg Radix-Embedded0Plus (Legv6Embedded M0+ 2-Stage Core, VTOR, 1-Cycle IOPORT, PMSAv6 MPU & Dual-Core RP2040-Class SoC)
+filesets:
+  rtl:
+    files:
+      - ../radix-embedded3/rtl/legv7_pkg.sv
+      - ../radix-embedded3/rtl/legv7_alu_shifter.sv
+      - ../radix-embedded3/rtl/legv7_a32_decoder.sv
+      - ../radix-embedded3/rtl/legv7_t32_decoder.sv
+      - ../leg-fabric-mc/rtl/leg_fabric_mc.sv
+      - rtl/radix_embedded0plus_core.sv
+      - rtl/radix_embedded0plus_dual_mcu_soc.sv
+    file_type: systemVerilogSource
+  tb:
+    files:
+      - tb/tb_radix_embedded0plus.sv
+    file_type: systemVerilogSource
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: radix_embedded0plus_dual_mcu_soc
+  sim:
+    default_tool: xsim
+    filesets: [rtl, tb]
+    toplevel: tb_radix_embedded0plus

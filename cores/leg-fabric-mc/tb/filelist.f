@@ -1,0 +1,9 @@
+../radix-embedded3/rtl/legv7_pkg.sv
+../radix-embedded3/rtl/legv7_alu_shifter.sv
+../radix-embedded3/rtl/legv7_a32_decoder.sv
+../radix-embedded3/rtl/legv7_t32_decoder.sv
+../radix-embedded3/rtl/embedded3_core.sv
+../radix-embedded3/rtl/radix_embedded3_core.sv
+rtl/leg_fabric_mc.sv
+rtl/radix_embedded3_mc_cluster.sv
+tb/tb_e3_multicore.sv

@@ -11,7 +11,8 @@ module legv7_t32_decoder
 #(
     parameter int PATENT_EPOCH = 2026,
     parameter bit ALLOW_HW_DIV = 1'b1,
-    parameter bit ALLOW_VFP    = 1'b0
+    parameter bit ALLOW_VFP    = 1'b0,
+    parameter bit ALLOW_CP     = 1'b1
 )(
     input  logic [15:0] hw0,
     input  logic [15:0] hw1,
@@ -32,16 +33,28 @@ module legv7_t32_decoder
     assign it_cond = it_current_cond(it_state);
 
     // Delegate 32-bit Coprocessor/VFP encodings in T32 ({0xE, hw0[11:0], hw1})
-    legv7_a32_decoder #(
-        .PATENT_EPOCH(PATENT_EPOCH),
-        .ALLOW_HW_DIV(ALLOW_HW_DIV),
-        .ALLOW_VFP   (ALLOW_VFP)
-    ) u_cp_subdec (
-        .instr ({4'hE, hw0[11:0], hw1}),
-        .pc    (pc),
-        .cin   (cin),
-        .uop   (cp_uop)
-    );
+    // Pure M-profile cores (ALLOW_CP=0, ALLOW_VFP=0) fault on CP encodings (NOCP) without instantiating A32 sub-decoder.
+    generate
+        if (ALLOW_CP || ALLOW_VFP) begin : gen_cp_subdec
+            legv7_a32_decoder #(
+                .PATENT_EPOCH(PATENT_EPOCH),
+                .ALLOW_HW_DIV(ALLOW_HW_DIV),
+                .ALLOW_VFP   (ALLOW_VFP)
+            ) u_cp_subdec (
+                .instr ({4'hE, hw0[11:0], hw1}),
+                .pc    (pc),
+                .cin   (cin),
+                .uop   (cp_uop)
+            );
+        end else begin : gen_no_cp_subdec
+            always_comb begin
+                cp_uop         = '0;
+                cp_uop.valid   = 1'b1;
+                cp_uop.pc      = pc;
+                cp_uop.illegal = 1'b1;
+            end
+        end
+    endgenerate
 
     always_comb begin
         uop          = '0;

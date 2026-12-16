@@ -1,0 +1,39 @@
+{
+  "project": "Leg RISC Open Source Project",
+  "ip_name": "LegFabric-MC",
+  "release_tag": "Leg2026-9",
+  "category": "Multi-Core Coherent Shared-Memory Interconnect & Cluster Reference",
+  "supported_cores": [
+    "Radix-Embedded3 (2..4 Cores Verified)",
+    "Radix-Embedded0Plus (Dual-Core Verified)",
+    "Radix-Embedded0"
+  ],
+  "top_modules": [
+    "leg_fabric_mc",
+    "radix_embedded3_mc_cluster"
+  ],
+  "verification": {
+    "e3_2core_sim": {
+      "signature": "0x4D435041",
+      "active_mask": "0x3",
+      "spinlock_sum": 800,
+      "ldrex_sum": 2400,
+      "cluster_ipc": 1.609
+    },
+    "e3_3core_sim": {
+      "signature": "0x4D435041",
+      "active_mask": "0x7",
+      "spinlock_sum": 1200,
+      "ldrex_sum": 3600,
+      "cluster_ipc": 2.445
+    },
+    "e3_4core_sim": {
+      "signature": "0x4D435041",
+      "active_mask": "0xF",
+      "spinlock_sum": 1600,
+      "ldrex_sum": 4800,
+      "cluster_ipc": 3.298
+    }
+  },
+  "license": "Apache-2.0"
+}

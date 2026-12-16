@@ -1,0 +1,46 @@
+=== (quad_e3_legfabric) Connecting to Mizar Z7 JTAG hw_server ===
+attempting to launch hw_server
+
+****** Xilinx hw_server v2026.1
+  **** Build date : May 29 2026 at 14:55:19
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+
+INFO: hw_server application started
+INFO: Use Ctrl-C to exit hw_server application
+
+
+
+****** Xilinx hw_server v2026.1
+
+  **** Build date : May 29 2026 at 14:55:19
+
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+
+    ** Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+
+
+
+INFO: hw_server application started
+
+INFO: Use Ctrl-C to exit hw_server application
+
+
+
+
+INFO: To connect to this hw_server instance use url: TCP:127.0.0.1:3121
+
+
+
+========================================================================
+ LIVE MIZAR Z7 SILICON REPORT: 4-CORE RADIX-EMBEDDED3 + LEGFABRIC-MC
+ Magic = 0x4C464D43 ('LFMC') | Status = 0x07EA0401 | Sig = 0x4D435041 ('MCPA')
+========================================================================
+  Instantiated / Online Cores  : 4 cores | Active Mask = 0xF (expect 0xF)
+  32-Spinlock Torture Counter  : 1600 (expect 1600, 0 lost updates)
+  Global LDREX/STREX Counter   : 4800 (expect 4800) | SW Retries = 4612 | HW Collisions = 3475
+  4-Core Parallel Map-Reduce   : 0x101FB680 == Golden 0x101FB680
+  Benchmark Wall-Clock Cycles  : 37761 cycles (Cluster Benchmark IPC = 79.688)
+  Per-Core Retired Instructions: C0=733977, C1=831470, C2=840879, C3=850227 (Total=3009090)
+  Per-Core Resting WFI PCs     : C0=0x0000008C, C1=0x00000210, C2=0x00000212, C3=0x00000210
+  LegFabric-MC Telemetry       : ArbStalls=6 | ExclCommits=1616 | IPI Broadcasts=1 | Err=0x00000000

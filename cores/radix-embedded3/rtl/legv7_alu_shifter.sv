@@ -7,8 +7,9 @@
 module legv7_alu_shifter
     import legv7_pkg::*;
 #(
-    parameter bit ENABLE_MUL = 1'b1,
-    parameter bit ENABLE_DIV = 1'b1
+    parameter bit ENABLE_MUL  = 1'b1,
+    parameter bit ENABLE_DIV  = 1'b1,
+    parameter bit ENABLE_QALU = 1'b1
 )(
     input  leg_uop_t    uop,
     input  logic [31:0] rn_val,
@@ -151,6 +152,16 @@ module legv7_alu_shifter
         return {1'b0, s[31:0]};
     endfunction
 
+    // Shared 33x33 -> 66-bit signed multiplier (covers MUL/MLA/MLS, UMULL/UMLAL, and SMULL/SMLAL in 4 DSP48s)
+    logic               mul_signed_ext;
+    logic signed [32:0] mul_a_s33, mul_b_s33;
+    logic signed [65:0] mul_p_s66;
+
+    assign mul_signed_ext = ENABLE_MUL && (uop.uclass == UOP_MULL) && uop.is_signed;
+    assign mul_a_s33      = $signed({mul_signed_ext & rn_val[31], rn_val});
+    assign mul_b_s33      = $signed({mul_signed_ext & rm_val[31], rm_val});
+    assign mul_p_s66      = ENABLE_MUL ? (mul_a_s33 * mul_b_s33) : 66'sd0;
+
     // 2. Main Combinational Execution
     logic [32:0] add_tmp;
     logic [31:0] op_a, op_b;
@@ -235,11 +246,11 @@ module legv7_alu_shifter
                 if (ENABLE_MUL) begin
                     // sub_op: 0=MUL, 1=MLA (rn*rm + ra), 2=MLS (ra - rn*rm)
                     if (uop.sub_op == 4'd1)
-                        res_out = (rn_val * rm_val) + ra_val;
+                        res_out = mul_p_s66[31:0] + ra_val;
                     else if (uop.sub_op == 4'd2)
-                        res_out = ra_val - (rn_val * rm_val);
+                        res_out = ra_val - mul_p_s66[31:0];
                     else
-                        res_out = rn_val * rm_val;
+                        res_out = mul_p_s66[31:0];
                     if (uop.set_flags) begin
                         N = res_out[31];
                         Z = (res_out == 32'd0);
@@ -249,11 +260,7 @@ module legv7_alu_shifter
 
             UOP_MULL: begin
                 if (ENABLE_MUL) begin
-                    if (uop.is_signed)
-                        mul64 = 64'($signed({{32{rn_val[31]}}, rn_val}) *
-                                    $signed({{32{rm_val[31]}}, rm_val}));
-                    else
-                        mul64 = {32'd0, rn_val} * {32'd0, rm_val};
+                    mul64      = mul_p_s66[63:0];
                     res_out    = mul64[31:0];
                     res_hi_out = mul64[63:32];
                     if (uop.set_flags) begin
@@ -324,23 +331,23 @@ module legv7_alu_shifter
                     MISC_SXTB: begin logic [63:0] rr; rr = {rm_val, rm_val} >> uop.sh_amt; res_out = {{24{rr[7]}}, rr[7:0]}; end
                     MISC_UXTH: begin logic [63:0] rr; rr = {rm_val, rm_val} >> uop.sh_amt; res_out = {16'd0, rr[15:0]}; end
                     MISC_SXTH: begin logic [63:0] rr; rr = {rm_val, rm_val} >> uop.sh_amt; res_out = {{16{rr[15]}}, rr[15:0]}; end
-                    MISC_QADD: begin
+                    MISC_QADD: if (ENABLE_QALU) begin
                         sat1    = sat_add32(rm_val, rn_val);
                         res_out = sat1[31:0];
                         q_out   = q_in | sat1[32];
                     end
-                    MISC_QSUB: begin
+                    MISC_QSUB: if (ENABLE_QALU) begin
                         sat1    = sat_sub32(rm_val, rn_val);
                         res_out = sat1[31:0];
                         q_out   = q_in | sat1[32];
                     end
-                    MISC_QDADD: begin
+                    MISC_QDADD: if (ENABLE_QALU) begin
                         sat1    = sat_add32(rn_val, rn_val);
                         sat2    = sat_add32(rm_val, sat1[31:0]);
                         res_out = sat2[31:0];
                         q_out   = q_in | sat1[32] | sat2[32];
                     end
-                    MISC_QDSUB: begin
+                    MISC_QDSUB: if (ENABLE_QALU) begin
                         sat1    = sat_add32(rn_val, rn_val);
                         sat2    = sat_sub32(rm_val, sat1[31:0]);
                         res_out = sat2[31:0];

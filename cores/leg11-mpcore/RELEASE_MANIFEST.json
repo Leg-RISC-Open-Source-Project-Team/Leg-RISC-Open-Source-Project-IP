@@ -1,0 +1,21 @@
+{
+  "project": "Leg RISC Open Source Project",
+  "ip_name": "Leg11-MPCore",
+  "profile": "Legv6SMP (v7-Compatible Design)",
+  "counterpart_class": "ARM11 MPCore-Like 1..4 Core Cache-Coherent SMP Application Processor",
+  "midr": "0x4C0FB024",
+  "periphbase": "0x1F000000",
+  "release_tag": "Leg2026-9",
+  "verification": {
+    "signature": "0x114CCAFE",
+    "num_cores_tested": 4,
+    "cluster_ipc": 2.706,
+    "scu_cfg": "0x000000F3",
+    "snoop_invalidations": 1813,
+    "l1_dcache_hits": 184,
+    "mmu_ptw_walks": 15,
+    "ldrex_strex_sum": 1200,
+    "vfp_fp32_dot_product": "0x44978000"
+  },
+  "license": "Apache-2.0"
+}

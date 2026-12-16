@@ -1,0 +1,31 @@
+CAPI=2:
+name: legrisc:interconnect:leg_fabric_mc:1.0.0
+description: LegFabric-MC Clean-Room 2..8 Core Coherent Shared-Memory Interconnect & Quad-Core Radix-Embedded3 Cluster
+
+filesets:
+  rtl:
+    files:
+      - ../radix-embedded3/rtl/legv7_pkg.sv
+      - ../radix-embedded3/rtl/legv7_alu_shifter.sv
+      - ../radix-embedded3/rtl/legv7_a32_decoder.sv
+      - ../radix-embedded3/rtl/legv7_t32_decoder.sv
+      - ../radix-embedded3/rtl/embedded3_core.sv
+      - ../radix-embedded3/rtl/radix_embedded3_core.sv
+      - rtl/leg_fabric_mc.sv
+      - rtl/radix_embedded3_mc_cluster.sv
+    file_type: systemVerilogSource
+
+  tb:
+    files:
+      - tb/tb_e3_multicore.sv
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: radix_embedded3_mc_cluster
+
+  sim:
+    default_tool: xsim
+    filesets: [rtl, tb]
+    toplevel: tb_e3_multicore

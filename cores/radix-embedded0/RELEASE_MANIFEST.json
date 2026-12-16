@@ -1,0 +1,19 @@
+{
+  "project": "Leg RISC Open Source Project",
+  "ip_name": "Radix-Embedded0",
+  "profile": "Legv6Embedded (v7-Compatible Design)",
+  "counterpart_class": "M0-Class 3-Stage Ultra-Low-Gate-Count MCU",
+  "cpuid": "0x4C06C200",
+  "release_tag": "Leg2026-9",
+  "verification": {
+    "signature": "0xE600CAFE",
+    "ipc": 0.807,
+    "crc32": "0xCBF43926",
+    "nvic_prio_mask": "0xC0",
+    "modes_verified": [
+      "v7_compat",
+      "strict_v6m"
+    ]
+  },
+  "license": "Apache-2.0"
+}

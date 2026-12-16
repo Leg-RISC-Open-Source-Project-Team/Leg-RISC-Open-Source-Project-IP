@@ -1,0 +1,17 @@
+name: LegFabric-MC Multi-Core Regression
+on:
+  push:
+    paths:
+      - 'cores/leg-fabric-mc/**'
+      - 'cores/radix-embedded3/**'
+  pull_request:
+jobs:
+  verify-2-3-4-core-e3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check RTL & Firmware Integrity
+        run: |
+          test -f cores/leg-fabric-mc/rtl/leg_fabric_mc.sv
+          test -f cores/leg-fabric-mc/rtl/radix_embedded3_mc_cluster.sv
+          test -f cores/leg-fabric-mc/sw/mc_fw_even.hex

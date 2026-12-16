@@ -1,0 +1,17 @@
+{
+  "project": "Leg RISC Open Source Project",
+  "ip_name": "Radix-Embedded0Plus",
+  "profile": "Legv6Embedded (v7-Compatible Design)",
+  "counterpart_class": "M0+-Class 2-Stage Zero-Bubble Core + VTOR + 1-Cycle IOPORT + PMSAv6 MPU + Dual-Core SoC",
+  "cpuid": "0x4C06C601",
+  "release_tag": "Leg2026-9",
+  "verification": {
+    "signature": "0xE60BCAFE",
+    "single_core_ipc": 0.977,
+    "dual_core_cluster_ipc": 1.906,
+    "vtor_sram_relocation": "0x20000100 PASS",
+    "pmsav6_mpu_regions": 8,
+    "fast_ioport_base": "0xD0000000"
+  },
+  "license": "Apache-2.0"
+}

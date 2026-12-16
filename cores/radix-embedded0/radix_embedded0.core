@@ -1,0 +1,25 @@
+CAPI=2:
+name: legrisc:radix:embedded0:1.0.0
+description: Leg Radix-Embedded0 (Legv6Embedded M0 Series Core & Turnkey MCU SoC, v7-Compatible Design)
+filesets:
+  rtl:
+    files:
+      - ../radix-embedded3/rtl/legv7_pkg.sv
+      - ../radix-embedded3/rtl/legv7_alu_shifter.sv
+      - ../radix-embedded3/rtl/legv7_a32_decoder.sv
+      - ../radix-embedded3/rtl/legv7_t32_decoder.sv
+      - rtl/radix_embedded0_core.sv
+      - rtl/radix_embedded0_mcu_soc.sv
+    file_type: systemVerilogSource
+  tb:
+    files:
+      - tb/tb_radix_embedded0.sv
+    file_type: systemVerilogSource
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: radix_embedded0_mcu_soc
+  sim:
+    default_tool: xsim
+    filesets: [rtl, tb]
+    toplevel: tb_radix_embedded0

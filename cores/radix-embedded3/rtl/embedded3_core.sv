@@ -18,7 +18,8 @@ module embedded3_core
     import legv7_pkg::*;
 #(
     parameter int PATENT_EPOCH = 2026,
-    parameter logic [31:0] INIT_VTOR = 32'h0000_0000
+    parameter logic [31:0] INIT_VTOR = 32'h0000_0000,
+    parameter bit ALLOW_HW_DIV = 1'b1
 )(
     input  logic        clk,
     input  logic        rst_n,
@@ -36,6 +37,11 @@ module embedded3_core
     output logic [31:0] dmem_addr,
     output logic [31:0] dmem_wdata,
     input  logic [31:0] dmem_rdata,
+    output logic        dmem_ren,
+    input  logic        dmem_ready     = 1'b1,
+    output logic [1:0]  excl_op,
+    output logic [31:2] excl_paddr,
+    input  logic        excl_strex_ok  = 1'b1,
 
     // External IRQ lines
     input  logic [7:0]  ext_irq,
@@ -145,8 +151,9 @@ module embedded3_core
     leg_uop_t    dec_uop;
     legv7_t32_decoder #(
         .PATENT_EPOCH(PATENT_EPOCH),
-        .ALLOW_HW_DIV(1'b1),
-        .ALLOW_VFP   (1'b0)
+        .ALLOW_HW_DIV(ALLOW_HW_DIV),
+        .ALLOW_VFP   (1'b0),
+        .ALLOW_CP    (1'b0)
     ) u_t32_dec (
         .hw0      (id_hw0),
         .hw1      (id_hw1),
@@ -170,7 +177,7 @@ module embedded3_core
         alu_ra = read_reg(dec_uop.ra, id_pc);
     end
 
-    legv7_alu_shifter u_alu (
+    legv7_alu_shifter #(.ENABLE_MUL(1'b1), .ENABLE_DIV(ALLOW_HW_DIV), .ENABLE_QALU(1'b0)) u_alu (
         .uop        (dec_uop),
         .rn_val     (alu_rn),
         .rm_val     (alu_rm),
@@ -305,6 +312,30 @@ module embedded3_core
     // Combinational Harvard SRAM Read Address Mux (enables 0-wait single-cycle LDR in ST_PIPE_RUN!)
     assign dmem_raddr = (state == ST_PIPE_RUN) ? {ls_eff_addr[31:2], 2'b00} : dmem_addr;
 
+    // Multi-Core LegFabric-MC Combinational Strobes
+    logic pipe_exec_fire;
+    assign pipe_exec_fire = (state == ST_PIPE_RUN) && !(dmem_req && !dmem_ready) &&
+                            !(irq_take && id_valid && !it_is_active(epsr_it)) &&
+                            id_valid && !dec_uop.illegal && !dec_uop.quarantined &&
+                            eval_cond(dec_uop.cond, apsr_nzcv);
+
+    assign dmem_ren   = pipe_exec_fire && (dec_uop.uclass == UOP_LOAD) && (ls_eff_addr[31:12] != 20'hE000E);
+    assign excl_paddr = ls_eff_addr[31:2];
+    always_comb begin
+        excl_op = 2'b00;
+        if ((state == ST_PIPE_RUN) && !(dmem_req && !dmem_ready) && irq_take && id_valid && !it_is_active(epsr_it))
+            excl_op = 2'b11;
+        else if (pipe_exec_fire) begin
+            if (dec_uop.uclass == UOP_LOAD && dec_uop.mem_excl)
+                excl_op = 2'b01; // LDREX
+            else if (dec_uop.uclass == UOP_STORE && dec_uop.mem_excl)
+                excl_op = 2'b10; // STREX
+            else if (dec_uop.uclass == UOP_SVC_SMC ||
+                    (dec_uop.uclass == UOP_BARRIER && (dec_uop.sub_op == 4'd1 || dec_uop.sub_op == 4'd2)))
+                excl_op = 2'b11; // CLREX / SVC
+        end
+    end
+
     // Main Sequential Pipeline & Micro-Sequencer
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -361,8 +392,6 @@ module embedded3_core
             state           <= ST_RESET_VEC0;
         end else begin
             perf_cycles <= perf_cycles + 32'd1;
-            dmem_req    <= 1'b0;
-            dmem_we     <= 1'b0;
 
             // Latch external IRQ pulses
             nvic_ipend <= nvic_ipend | ext_irq;
@@ -380,6 +409,10 @@ module embedded3_core
                     syst_cvr <= syst_cvr - 24'd1;
                 end
             end
+
+            if (!(dmem_req && !dmem_ready)) begin
+            dmem_req    <= 1'b0;
+            dmem_we     <= 1'b0;
 
             case (state)
                 // Boot vector sequence: load initial MSP from [VTOR+0], PC from [VTOR+4]
@@ -611,7 +644,7 @@ module embedded3_core
                                     end
 
                                     if (dec_uop.mem_excl) begin
-                                        if (excl_armed && excl_addr == ls_eff_addr[31:2]) begin
+                                        if (excl_armed && excl_addr == ls_eff_addr[31:2] && excl_strex_ok) begin
                                             gpr[dec_uop.rd] <= 32'd0; // STREX succeeded
                                             excl_armed      <= 1'b0;
                                             dmem_req        <= 1'b1;
@@ -1016,6 +1049,7 @@ module embedded3_core
 
                 default: state <= ST_PIPE_RUN;
             endcase
+            end // !(dmem_req && !dmem_ready)
         end
     end
 

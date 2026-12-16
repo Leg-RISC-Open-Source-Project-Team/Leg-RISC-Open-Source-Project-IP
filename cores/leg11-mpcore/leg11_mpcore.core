@@ -1,0 +1,27 @@
+CAPI=2:
+name: legrisc:mpcore:leg11_mpcore:1.0.0
+description: Leg11-MPCore 1-to-4-Core Coherent SMP Processor Cluster (LegSCU, LegDIC, Private Timers, VMSAv6/v7 MMU & VFP)
+filesets:
+  rtl:
+    files:
+      - ../radix-embedded3/rtl/legv7_pkg.sv
+      - ../radix-embedded3/rtl/legv7_alu_shifter.sv
+      - ../radix-max9/rtl/legv7_a32_decoder.sv
+      - ../radix-max9/rtl/legv7_t32_decoder.sv
+      - ../radix-max9/rtl/legv7_vfp_unit.sv
+      - rtl/leg11_a32_decoder.sv
+      - rtl/leg11_core.sv
+      - rtl/leg11_mpcore_cluster.sv
+    file_type: systemVerilogSource
+  tb:
+    files:
+      - tb/tb_leg11_mpcore.sv
+    file_type: systemVerilogSource
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: leg11_mpcore_cluster
+  sim:
+    default_tool: xsim
+    filesets: [rtl, tb]
+    toplevel: tb_leg11_mpcore

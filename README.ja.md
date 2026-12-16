@@ -10,7 +10,7 @@
 [**简体中文**](./README.md) · [**English**](./README.en.md) · **日本語**
 
 [![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--7-2563EB)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--8-2563EB)](./CHANGELOG.md)
 [![Radix-Embedded3](https://img.shields.io/badge/Radix--Embedded3-Released_(RTL_%2B_TRM)-059669)](./cores/radix-embedded3/)
 [![Radix-RT4](https://img.shields.io/badge/Radix--RT4-Released_(RTL_%2B_TRM)-059669)](./cores/radix-rt4/)
 [![Radix-Max9](https://img.shields.io/badge/Radix--Max9-Released_(RTL_%2B_Linux_SoC_%2B_TRM)-059669)](./cores/radix-max9/)

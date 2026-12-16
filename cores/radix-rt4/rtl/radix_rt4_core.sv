@@ -3,7 +3,7 @@
 // Project: Leg RISC Open Source Project — Leg Radix Processor Family
 // Release: Leg2026-7
 // Module:  radix_rt4_core
-// Clean-Room Legv7RT 2-Wide In-Order Hard Real-Time Core ("Leg Radix-RT4")
+// Clean-Room Legv7Realtime 2-Wide In-Order Hard Real-Time Core ("Leg Radix-RT4")
 //
 // SPDX-License-Identifier: Apache-2.0
 ////////////////////////////////////////////////////////////////////////////////

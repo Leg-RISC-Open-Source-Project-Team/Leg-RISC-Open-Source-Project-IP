@@ -1,7 +1,7 @@
 # Leg RISC Open Source Project — Leg v7 专利与商标合规政策（Patent & Trademark Policy）
 
 > **所属顶层开源项目**：`Leg RISC Open Source Project`  
-> **所属架构子项目**：`Leg v7`（`Legv7Max` / `Legv7RT` / `Legv7Embedded`）  
+> **所属架构子项目**：`Leg v7`（`Legv7Max` / `Legv7Realtime` / `Legv7Embedded`）  
 > **生效版本**：`Leg2026-1`（生效基准日：`2026-12-16`）
 
 ---
@@ -22,7 +22,7 @@
 2. **强制使用 `Leg RISC ISA` 独立命名体系**：
    - 顶层项目：**`Leg RISC Open Source Project`**
    - 32 位多模子架构：**`Leg v7`**
-   - 三大架构 Profile：**`Legv7Max`**、**`Legv7RT`**、**`Legv7Embedded`**
+   - 三大架构 Profile：**`Legv7Max`**、**`Legv7Realtime`**、**`Legv7Embedded`**
    - 指令流编码称谓：**`A32`**（定长 32 位）、**`T16`**（紧凑 16 位）、**`T32`**（变长 32 位双半字）
    - 内部微架构组件：**`LegUop`**（内部定长精简微操作，完全不含 RV32）、**`LegVIC`**（嵌入式向量中断控制器）
 3. **事实性指称引用边界**：仅在 `patents/` 原始专利档案元数据引用或学术文献/历史兼容背景说明中允许以客观事实描述方式提及原权利人名称，且所有第三方商标均归其各自合法所有人所有。

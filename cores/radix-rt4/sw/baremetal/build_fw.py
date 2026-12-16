@@ -4,7 +4,7 @@ Project: Leg RISC ISA Open Source Project — Leg v7
 Release: Leg2026-1
 File:    sw/build_fw.py
 
-Firmware Build & Verification Script for RT4 (Legv7RT).
+Firmware Build & Verification Script for RT4 (Legv7Realtime).
 Prioritizes invoking sibling '../legv7-isa/tools/legv7_asm.py' to re-assemble
 'test_rt4.s' with Patent Epoch 2026 enforcement, and validates the resulting
 512-word '$readmemh' TCM image ('rt4_rom.hex').
@@ -67,7 +67,7 @@ def main() -> int:
             sys.executable,
             str(asm_tool),
             str(SRC_ASM),
-            "--profile", "rt",
+            "--profile", "realtime",
             "--epoch", str(args.epoch),
             "--words", str(EXPECTED_WORDS),
             "-o", str(tmp_hex),

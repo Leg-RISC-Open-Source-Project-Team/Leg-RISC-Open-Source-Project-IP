@@ -10,7 +10,7 @@
 **简体中文** · [**English**](./README.en.md) · [**日本語**](./README.ja.md)
 
 [![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--7-2563EB)](./CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--8-2563EB)](./CHANGELOG.md)
 [![Radix-Embedded3](https://img.shields.io/badge/Radix--Embedded3-Released_(RTL_%2B_TRM)-059669)](./cores/radix-embedded3/)
 [![Radix-RT4](https://img.shields.io/badge/Radix--RT4-Released_(RTL_%2B_TRM)-059669)](./cores/radix-rt4/)
 [![Radix-Max9](https://img.shields.io/badge/Radix--Max9-Released_(RTL_%2B_Linux_SoC_%2B_TRM)-059669)](./cores/radix-max9/)
@@ -48,13 +48,13 @@
 ```mermaid
 flowchart TD
     ISA["上游规范：Leg-RISC-Open-Source-Project-ISA<br/>(PATENT_EPOCH = 2026)"] --> E3["Radix-Embedded3 (已开源发布)<br/>Legv7Embedded · 3 级哈佛 MCU 核"]
-    ISA --> R4["Radix-RT4 (已开源发布)<br/>Legv7RT · 顺序双发射硬实时核"]
+    ISA --> R4["Radix-RT4 (已开源发布)<br/>Legv7Realtime · 顺序双发射硬实时核"]
     ISA --> M9["Radix-Max9 (已开源发布)<br/>Legv7Max · 乱序双发射应用处理器核"]
 ```
 
 | 指标维度 | [`Radix-Embedded3`](./cores/radix-embedded3/) | [`Radix-RT4`](./cores/radix-rt4/) | [`Radix-Max9`](./cores/radix-max9/) |
 | :--- | :--- | :--- | :--- |
-| **架构配置** | `Legv7Embedded`（对标 v7-M） | `Legv7RT`（对标 v7-R） | `Legv7Max`（对标 v7-A） |
+| **架构配置** | `Legv7Embedded`（对标 v7-M） | `Legv7Realtime`（对标 v7-R） | `Legv7Max`（对标 v7-A） |
 | **前端取指与译码** | 跨字半字对齐 + 单路 `T16`/`T32` | 64-bit 取指 + 双路 `A32`/`T32` | 64-bit 取指 + 双路 `A32`/`T32` + `gshare`/BTB |
 | **发射与执行管线** | 顺序单发射 + 零等待 `LDR` + 写后读前递 + 微序列器 | 顺序双发射（`ALU+ALU` / `DTCM LDR+ALU` / `ALU+分支`） | **乱序双发射**（三域 Tomasulo RAT + 8 项 ROB + 4 并发执行管道 + 双按序退休） |
 | **存储与保护** | 零等待哈佛指令/数据总线 | 单周期 `ITCM`/`DTCM` + 8 区 `PMSAv7` MPU (`SRD`/`XN`) | 直映写通 L1 + 8 项 `ASID` TLB + 二级硬件 `VMSAv7` PTW (`TTBR0`/`TTBR1`) |
@@ -81,6 +81,7 @@ flowchart TD
 
 | 版本 / 提交标识 | 日期 | 说明 |
 | :---: | :---: | :--- |
+| **`Leg2026-8`** | 2026-12-17 | 同步上游架构配置全称命名：将实时架构 Profile 标识统一更新为 **`Legv7Realtime`**（对应硬实时核心 `Radix-RT4`） |
 | **`Leg2026-7`** | 2026-12-17 | **正式开源发布 `Radix-RT4`（顺序双发射硬实时核）与 `Radix-Max9`（乱序双发射应用核 + Zynq `S_AXI_HP0` DDR3 Linux SoC）全套 RTL、自检测试台及中/英/日技术参考手册（TRM），`Leg Radix` 三核全员开源完成** |
 | **`Leg2026-6`** | 2026-12-17 | 更新 `Radix-RT4` 四关硬实体验收全部通过（`3.9183` / `3.7447` CoreMark/MHz、未修改 FreeRTOS `ARM_CRx_No_GIC` 混编、8 区 MPU `9/9`、`FIQ` WCET `1~10` 拍）看板 |
 | **`Leg2026-5`** | 2026-12-17 | 更新 `Radix-Max9` Mizar Z7 (`xc7z020-2`) 物理硅片 JTAG 验收通过 (`0xA909CAFE`, `1.918 IPC`, `WNS +18.011 ns`) 与 Zynq `S_AXI_HP0` Linux VMM 验收看板 |

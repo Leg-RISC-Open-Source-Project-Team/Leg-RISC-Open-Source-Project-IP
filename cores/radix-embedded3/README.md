@@ -3,7 +3,7 @@
 **简体中文** · [**完整技术参考手册 (TRM)**](./docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [**English TRM**](./docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [**日本語 TRM**](./docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md)
 
 [![Core](https://img.shields.io/badge/Core-Radix--Embedded3-0F172A)](./rtl/embedded3_core.sv)
-[![Release](https://img.shields.io/badge/Release-Leg2026--4-2563EB)](../../CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--8-2563EB)](../../CHANGELOG.md)
 [![Profile](https://img.shields.io/badge/ISA-Legv7Embedded_(T16%2FT32)-16A34A)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA)
 [![FreeRTOS](https://img.shields.io/badge/FreeRTOS_V11.1.0-Silicon_Verified_(8.89M_Cycles)-059669)](#快速仿真与实板复现)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](../../LICENSE)

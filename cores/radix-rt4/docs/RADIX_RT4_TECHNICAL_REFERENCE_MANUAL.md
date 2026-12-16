@@ -4,7 +4,7 @@
 - **所属工作组**：Leg RISC Open Source Project (`Leg-RISC-Open-Source-Project-Team`)
 - **处理器家族**：**`Leg Radix`**（`Radix-Embedded3` · `Radix-RT4` · `Radix-Max9`）
 - **硬件仓库**：`Leg-RISC-Open-Source-Project-IP`（路径：`cores/radix-rt4/`）
-- **上游架构规范**：`Leg-RISC-Open-Source-Project-ISA`（`Legv7RT` Profile）
+- **上游架构规范**：`Leg-RISC-Open-Source-Project-ISA`（`Legv7Realtime` Profile）
 - **文档与 RTL 版本**：**`Leg2026-7`**（`PATENT_EPOCH = 2026` 默认基线）
 - **硬件开源许可**：Apache License 2.0（`SPDX-License-Identifier: Apache-2.0`）
 - **多语言手册导航**：**简体中文（完整版）** · [**English Summary**](./RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.en.md) · [**日本語サマリー**](./RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.ja.md)
@@ -16,7 +16,7 @@
 1. [架构概述与净室专利合规基线](#1-架构概述与净室专利合规基线)
 2. [顺序双发射超标量微架构与配对规则](#2-顺序双发射超标量微架构与配对规则)
 3. [7 模式程序员模型与独立 `FIQ` 分组寄存器](#3-7-模式程序员模型与独立-fiq-分组寄存器)
-4. [双指令集参考手册（`Legv7RT` A32 + T16/T32）](#4-双指令集参考手册legv7rt-a32--t16t32)
+4. [双指令集参考手册（`Legv7Realtime` A32 + T16/T32）](#4-双指令集参考手册legv7rt-a32--t16t32)
 5. [CP15 系统控制与 8 区域 `PMSAv7` MPU 寄存器手册](#5-cp15-系统控制与-8-区域-pmsav7-mpu-寄存器手册)
 6. [硬件顶层接口、`ITCM`/`DTCM` 总线与参考 SoC](#6-硬件顶层接口itcmdtcm-总线与参考-soc)
 7. [跨指令集 RTOS（未修改版 FreeRTOS `ARM_CRx`）移植指南](#7-跨指令集-rtos未修改版-freertos-arm_crx移植指南)
@@ -28,7 +28,7 @@
 
 ### 1.1 核心定位
 
-**`Radix-RT4`** 是 **Leg RISC Open Source Project** **`Leg Radix`** 处理器家族中的 **32 位顺序双发射超标量硬实时（Hard Real-Time）处理器 IP 核**，实现上游 **`Legv7RT`** 指令集配置，原生兼容 `arm-none-eabi-gcc -mcpu=cortex-r4` 的 `-marm`（A32）与 `-mthumb`（T16/T32）混合链接（Interworking）固件及**未修改源码的主线 FreeRTOS-Kernel（`portable/GCC/ARM_CRx_No_GIC`）**。
+**`Radix-RT4`** 是 **Leg RISC Open Source Project** **`Leg Radix`** 处理器家族中的 **32 位顺序双发射超标量硬实时（Hard Real-Time）处理器 IP 核**，实现上游 **`Legv7Realtime`** 指令集配置，原生兼容 `arm-none-eabi-gcc -mcpu=cortex-r4` 的 `-marm`（A32）与 `-mthumb`（T16/T32）混合链接（Interworking）固件及**未修改源码的主线 FreeRTOS-Kernel（`portable/GCC/ARM_CRx_No_GIC`）**。
 
 与乱序推测应用核 `Radix-Max9` 不同，`Radix-RT4` 采用**严格顺序双发射 + 零等待紧耦合存储器（`ITCM` / `DTCM`）+ 独立分组 `FIQ` 寄存器堆**设计，彻底消除了缓存未命中抖动与乱序重排序带来的最坏执行时间（WCET）不确定性。
 
@@ -36,7 +36,7 @@
 
 | 规格维度 | `Radix-RT4` 实现指标 |
 | :--- | :--- |
-| **指令集配置** | `Legv7RT`：32 位 `A32` 与 16/32 位 `T16`/`T32` 双模态无缝切换（`CPSR.T` 实时翻转） |
+| **指令集配置** | `Legv7Realtime`：32 位 `A32` 与 16/32 位 `T16`/`T32` 双模态无缝切换（`CPSR.T` 实时翻转） |
 | **超标量发射管线** | 64-bit 双字 `ITCM` 取指 + 双路并行 `A32`/`T32` 译码 + **双槽无冒险顺序并发发射（Slot 0 + Slot 1）** |
 | **算术与实时 DSP** | 双整数 ALU（槽 0 含全功能桶形移位 + 32/64b MUL/MLA/MLS/UMULL/SMULL/SMULxy/SMLAxy + 硬件 `SDIV`/`UDIV` + `QADD`/`QSUB`/`QDADD`/`QDSUB` 饱和运算；槽 1 为轻量快速 ALU/分支单元） |
 | **理论 / 实测性能** | 理论峰值 **`2.000 IPC`** · 实板算子核 **`1.602 IPC`** (`258/161`) · 官方 CoreMark **`3.9183 CM/MHz (A32)` / `3.7447 CM/MHz (T32)`** |
@@ -108,7 +108,7 @@ flowchart LR
 
 ---
 
-## 4. 双指令集参考手册（`Legv7RT` A32 + T16/T32）
+## 4. 双指令集参考手册（`Legv7Realtime` A32 + T16/T32）
 
 `Radix-RT4` 在 `A32`（`-marm`）与 `T16`/`T32`（`-mthumb`）两套编码下对称支持以下全部指令族：
 

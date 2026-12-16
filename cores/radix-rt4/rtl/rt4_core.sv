@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 ////////////////////////////////////////////////////////////////////////////////
 // rt4_core.sv
-// Clean-Room Legv7RT Real-Time Processor Core ("Leg Radix-RT4")
+// Clean-Room Legv7Realtime Real-Time Processor Core ("Leg Radix-RT4")
 //
 // Architectural & Microarchitectural Features (2026-12-16 Patent-Clear):
 // - Dual A32 + T16/T32 Interworking ISA (BX/BLX switches CPSR.T dynamically)

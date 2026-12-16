@@ -3,7 +3,7 @@
   "repository": "Leg-RISC-Open-Source-Project-IP",
   "core_family": "Leg Radix",
   "core": "Radix-RT4",
-  "isa_profile": "Legv7RT (Clean-Room v7-R A32/T32 Hard Real-Time Compatible)",
+  "isa_profile": "Legv7Realtime (Clean-Room v7-R A32/T32 Hard Real-Time Compatible)",
   "release_tag": "Leg2026-7",
   "release_date": "2026-12-17",
   "license": "Apache-2.0",

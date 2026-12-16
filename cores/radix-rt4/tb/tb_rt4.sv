@@ -3,7 +3,7 @@
 // Project: Leg RISC ISA Open Source Project — Leg v7
 // Release: Leg2026-7
 // File:    tb_rt4.sv
-// Standalone Self-Checking Testbench for Legv7RT ("Radix-RT4")
+// Standalone Self-Checking Testbench for Legv7Realtime ("Radix-RT4")
 // Monitors Dual-Issue Superscalar IPC, Banked FIQ, and 8-Region PMSAv7 MPU.
 //
 // SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1

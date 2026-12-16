@@ -9,7 +9,7 @@
 
 ## 1. Architecture & Clean-Room Hard Real-Time Design
 
-**`Radix-RT4`** is a 100% vendor-neutral, clean-room **2-wide in-order superscalar 32-bit hard real-time processor IP core** written in **IEEE 1800-2012 SystemVerilog**, implementing the **`Legv7RT`** profile (`A32` + `T16`/`T32` interworking, saturating/halfword DSP, 7 banked privileged modes, and CP15 8-region `PMSAv7` MPU).
+**`Radix-RT4`** is a 100% vendor-neutral, clean-room **2-wide in-order superscalar 32-bit hard real-time processor IP core** written in **IEEE 1800-2012 SystemVerilog**, implementing the **`Legv7Realtime`** profile (`A32` + `T16`/`T32` interworking, saturating/halfword DSP, 7 banked privileged modes, and CP15 8-region `PMSAv7` MPU).
 
 - **Deterministic Dual-Issue Superscalar Pipeline**: Fetches 64 bits/cycle from zero-wait `ITCM`, decodes two `A32` or mixed `T16`/`T32` instructions in parallel, and dual-issues hazard-free pairs (`ALU+ALU`, `DTCM Load/Store + ALU`, `ALU + Branch`) with combinational flag forwarding and sticky `CPSR.Q` accumulation.
 - **Clean-Room Patent Safeguards (`PATENT_EPOCH = 2026`)**: Zero proprietary delayed-lockstep or ECC RMW-retry logic; static in-order issue discipline (compliant with `US11194577B2` red-line); static quarantine of active post-2026 opcodes (`HVC`/`ERET` until 2032) to `MODE_UND`.

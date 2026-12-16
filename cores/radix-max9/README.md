@@ -3,7 +3,7 @@
 **简体中文** · [**完整技术参考手册 (TRM)**](./docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [**English TRM**](./docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [**日本語 TRM**](./docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md)
 
 [![Core](https://img.shields.io/badge/Core-Radix--Max9_(2--Wide_OoO)-0F172A)](./rtl/radix_max9_core.sv)
-[![Release](https://img.shields.io/badge/Release-Leg2026--7-2563EB)](../../CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-Leg2026--8-2563EB)](../../CHANGELOG.md)
 [![Profile](https://img.shields.io/badge/ISA-Legv7Max_(VMSAv7_MMU_%2B_VFPv3)-16A34A)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA)
 [![Linux VMM](https://img.shields.io/badge/Linux_VMM_%26_Mizar_Z7_Silicon-PASSED_(1.918_IPC)-059669)](#快速仿真上手)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](../../LICENSE)

@@ -2,7 +2,7 @@
 // Project: Leg RISC ISA Open Source Project — Leg v7
 // Release: Leg2026-1
 // File:    test_rt4.s
-// Legv7RT ("RT4") Self-Checking Firmware & Superscalar IPC Benchmark
+// Legv7Realtime ("RT4") Self-Checking Firmware & Superscalar IPC Benchmark
 // Verifies: Dual-Issue Superscalar IPC, Banked FIQ R8_fiq..R14_fiq,
 // Saturating DSP QADD, SDIV/UDIV, A32<->T32 Interworking + IT block,
 // and 8-Region PMSAv7 Hardware MPU Permission Abort!

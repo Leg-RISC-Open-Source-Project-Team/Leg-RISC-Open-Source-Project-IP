@@ -4,10 +4,16 @@
 
 ---
 
+## [`Leg2026-8`] — 2026-12-17
+
+- 同步上游 `Leg v7` 指令集架构规范命名，将硬实时 Profile 标识统一升级为全称 **`Legv7Realtime`**（对应 `Leg Radix` 家族核心 **`Radix-RT4`**）。
+
+---
+
 ## [`Leg2026-7`] — 2026-12-17
 
 - **正式开源发布 `Radix-RT4` 与 `Radix-Max9` 全套处理器 IP 核、Zynq DDR3 Linux SoC 及三语技术参考手册（`Leg Radix` 三核家族全员开源完成）**：
-  - **[`cores/radix-rt4/`](./cores/radix-rt4/)（`Legv7RT` 顺序双发射硬实时核）**：发布 `radix_rt4_core.sv` / `rt4_core.sv`、单周期 `ITCM`/`DTCM` 参考 SoC `rt4_soc.sv`、自检测试台 `tb_rt4.sv` / `tb_rt4_accept.sv`、四关硬实体验收源码、FuseSoC 描述文件 `leg_radix_rt4.core` 及中/英/日《Radix-RT4 技术参考手册》（[`RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md`](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md)）；
+  - **[`cores/radix-rt4/`](./cores/radix-rt4/)（`Legv7Realtime` 顺序双发射硬实时核）**：发布 `radix_rt4_core.sv` / `rt4_core.sv`、单周期 `ITCM`/`DTCM` 参考 SoC `rt4_soc.sv`、自检测试台 `tb_rt4.sv` / `tb_rt4_accept.sv`、四关硬实体验收源码、FuseSoC 描述文件 `leg_radix_rt4.core` 及中/英/日《Radix-RT4 技术参考手册》（[`RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md`](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md)）；
   - **[`cores/radix-max9/`](./cores/radix-max9/)（`Legv7Max` 乱序双发射应用核 + Zynq `S_AXI_HP0` Linux SoC）**：发布紧耦合单芯片乱序核心 `radix_max9_core.sv` / `max9_core.sv`（Mizar Z7 实板 `1.918 IPC`）与多周期总线握手的完整 **Zynq `S_AXI_HP0` 64MB DDR3 Linux SoC**（[`linux_soc/`](./cores/radix-max9/linux_soc/)：含 `max9_zynq_linux_soc.sv`、Vivado BD 脚本、主线 Linux 设备树 `legv7_max9_zynq.dts`、内核级 VMM + `/init` + `COW` + `FPEXC.EN` 惰性 VFP 验收固件与测试台）及中/英/日《Radix-Max9 技术参考手册》（[`RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md`](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md)）。
 
 ---
@@ -27,7 +33,7 @@
 ## [`Leg2026-4`] — 2026-12-17
 
 - **全系处理器核正式启用 `Leg Radix` 家族命名**（对标上游 `Leg` 指令集架构层）：
-  - 三大核心统一命名为 **`Radix-Embedded3`**（`Legv7Embedded`）、**`Radix-RT4`**（`Legv7RT`）与 **`Radix-Max9`**（`Legv7Max`）；
+  - 三大核心统一命名为 **`Radix-Embedded3`**（`Legv7Embedded`）、**`Radix-RT4`**（`Legv7Realtime`）与 **`Radix-Max9`**（`Legv7Max`）；
   - 升级已发布核心路径至 [`cores/radix-embedded3/`](./cores/radix-embedded3/)，新增原生 `radix_embedded3_core.sv` 顶层模块封装与 FuseSoC 包定义 `leg-risc:radix:embedded3:2026.4`；
   - 同步升级中/英/日《Radix-Embedded3 处理器技术参考手册与集成指南》（[`RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md`](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md)）。
 

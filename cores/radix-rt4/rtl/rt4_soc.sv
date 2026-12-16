@@ -3,7 +3,7 @@
 // Project: Leg RISC ISA Open Source Project — Leg v7
 // Release: Leg2026-7
 // File:    rt4_soc.sv
-// Vendor-Neutral Standalone Minimal SoC Wrapper for Legv7RT ("Radix-RT4")
+// Vendor-Neutral Standalone Minimal SoC Wrapper for Legv7Realtime ("Radix-RT4")
 //
 // Features:
 // - 100% Vendor-Neutral Synthesizable SystemVerilog-2012 (Zero Xilinx/Intel

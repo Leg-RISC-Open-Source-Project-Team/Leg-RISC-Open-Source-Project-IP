@@ -9,9 +9,19 @@
 
 [简体中文](./README.md) · [English](./README.en.md) · **日本語** · [組織ホーム](https://github.com/Leg-RISC-Open-Source-Project-Team) · [ISA リポジトリ](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA)
 
+[![CI](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP/actions/workflows/ci.yml/badge.svg)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP/actions/workflows/ci.yml)
+
 </div>
 
 > 免責事項：本プロジェクトは Arm Limited とは無関係の独立プロジェクトです。コア群は Leg Radix と命名し、Apache-2.0 で公開しています。
+
+### Quick Start
+
+```bash
+git clone https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP.git
+cd Leg-RISC-Open-Source-Project-IP
+make sim
+```
 
 ---
 

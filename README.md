@@ -9,9 +9,19 @@
 
 **简体中文** · [English](./README.en.md) · [日本語](./README.ja.md) · [工作组首页](https://github.com/Leg-RISC-Open-Source-Project-Team) · [ISA 仓库](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA)
 
+[![CI](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP/actions/workflows/ci.yml/badge.svg)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP/actions/workflows/ci.yml)
+
 </div>
 
 > 独立声明：本项目与 Arm Limited 无关；处理器统一命名为 Leg Radix，仅实现已到期专利特性，采用 Apache-2.0 协议开源。
+
+### Quick Start
+
+```bash
+git clone https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP.git
+cd Leg-RISC-Open-Source-Project-IP
+make sim
+```
 
 ---
 

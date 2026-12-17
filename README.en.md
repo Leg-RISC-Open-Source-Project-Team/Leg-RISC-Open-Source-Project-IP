@@ -9,9 +9,19 @@ Compile directly with standard `arm-none-eabi-gcc` — verified on Zynq-7020 FPG
 
 [简体中文](./README.md) · **English** · [日本語](./README.ja.md) · [Org Home](https://github.com/Leg-RISC-Open-Source-Project-Team) · [ISA Repo](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA)
 
+[![CI](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP/actions/workflows/ci.yml/badge.svg)](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP/actions/workflows/ci.yml)
+
 </div>
 
 > Disclaimer: Independent open-source project unaffiliated with Arm Limited. Cores are named Leg Radix, implement only patent-expired features, and are licensed under Apache-2.0.
+
+### Quick Start
+
+```bash
+git clone https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP.git
+cd Leg-RISC-Open-Source-Project-IP
+make sim
+```
 
 ---
 

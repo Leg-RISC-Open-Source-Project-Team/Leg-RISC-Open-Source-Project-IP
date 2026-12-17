@@ -723,10 +723,10 @@ module embedded3_core
                                     // Crack PUSH/POP/LDM/STM into clean single-word micro-steps
                                     logic [4:0] nregs;
                                     nregs         = popcount16(dec_uop.reglist);
-                                    multi_mask    = dec_uop.reglist;
-                                    multi_is_load = dec_uop.sub_op[0];
-                                    multi_rn      = dec_uop.rn;
-                                    multi_do_wb   = dec_uop.mem_wb;
+                                    multi_mask    <= dec_uop.reglist;
+                                    multi_is_load <= dec_uop.sub_op[0];
+                                    multi_rn      <= dec_uop.rn;
+                                    multi_do_wb   <= dec_uop.mem_wb;
                                     if (dec_uop.mem_add) begin
                                         multi_addr   <= alu_rn + (dec_uop.mem_pre ? 32'd4 : 32'd0);
                                         multi_wb_val <= alu_rn + ({25'd0, nregs, 2'b00});

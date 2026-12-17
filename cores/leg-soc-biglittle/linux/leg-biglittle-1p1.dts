@@ -1,0 +1,103 @@
+/dts-v1/;
+
+/*
+ * Open-Source Mainline Linux Device Tree for Leg RISC 1+1 Transparent big.LITTLE SMP
+ *
+ * Zero proprietary ARM IKS / CCI hardware switcher!
+ * Mirrors RISC-V & mainline Linux drivers/base/arch_topology.c:
+ *   - Core 0 (Big: Radix-Max9 OoO or Radix-Max0Performance Dual-Issue): capacity-dmips-mhz = <1024>
+ *   - Core 1 (Little: Radix-Max0Performance Single-Issue):              capacity-dmips-mhz = <600>
+ * Mainline Linux CONFIG_SMP + asym_cpu_capacity + CONFIG_ENERGY_MODEL schedules
+ * both cores transparently with zero out-of-tree kernel patches.
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
+ */
+
+/ {
+    model = "Leg RISC 1+1 Transparent Heterogeneous big.LITTLE SMP (Mizar Z7 / A10GX)";
+    compatible = "leg-risc,biglittle-1p1", "xlnx,zynq-7000";
+    #address-cells = <1>;
+    #size-cells = <1>;
+
+    chosen {
+        bootargs = "console=ttyS0,115200 earlycon root=/dev/ram0 rw";
+        stdout-path = &uart0;
+    };
+
+    memory@0 {
+        device_type = "memory";
+        reg = <0x00000000 0x04000000>; /* 64 MB shared via Zynq S_AXI_HP0 DDR3 */
+    };
+
+    cpus {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        cpu0: cpu@0 {
+            device_type = "cpu";
+            compatible = "leg-risc,radix-max9", "arm,cortex-a9";
+            reg = <0>;
+            capacity-dmips-mhz = <1024>;
+            enable-method = "leg-risc,scu-boot-release";
+            d-cache-size = <0x1000>;
+            i-cache-size = <0x1000>;
+            d-cache-line-size = <32>;
+            i-cache-line-size = <32>;
+        };
+
+        cpu1: cpu@1 {
+            device_type = "cpu";
+            compatible = "leg-risc,radix-max0-performance", "arm,cortex-a7";
+            reg = <1>;
+            capacity-dmips-mhz = <600>;
+            enable-method = "leg-risc,scu-boot-release";
+            d-cache-size = <0x1000>;
+            i-cache-size = <0x1000>;
+            d-cache-line-size = <32>;
+            i-cache-line-size = <32>;
+        };
+    };
+
+    soc {
+        compatible = "simple-bus";
+        #address-cells = <1>;
+        #size-cells = <1>;
+        ranges;
+
+        scu: snoop-control-unit@1f000000 {
+            compatible = "leg-risc,leg-scu", "arm,cortex-a9-scu";
+            reg = <0x1f000000 0x100>;
+        };
+
+        intc: interrupt-controller@1f001000 {
+            compatible = "leg-risc,leg-dic", "arm,cortex-a9-gic";
+            interrupt-controller;
+            #interrupt-cells = <3>;
+            reg = <0x1f001000 0x1000>,
+                  <0x1f000100 0x0100>;
+        };
+
+        global_timer: timer@1f000200 {
+            compatible = "leg-risc,global-timer", "arm,cortex-a9-global-timer";
+            reg = <0x1f000200 0x20>;
+            interrupt-parent = <&intc>;
+            interrupts = <1 11 0x301>;
+        };
+
+        local_timer: timer@1f000600 {
+            compatible = "leg-risc,private-timer", "arm,cortex-a9-twd-timer";
+            reg = <0x1f000600 0x20>;
+            interrupt-parent = <&intc>;
+            interrupts = <1 13 0x301>;
+        };
+
+        uart0: serial@40001000 {
+            compatible = "ns16550a";
+            reg = <0x40001000 0x100>;
+            reg-shift = <2>;
+            clock-frequency = <50000000>;
+            interrupt-parent = <&intc>;
+            interrupts = <0 0 4>;
+        };
+    };
+};

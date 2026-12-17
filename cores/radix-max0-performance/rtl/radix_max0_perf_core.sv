@@ -33,8 +33,9 @@ module radix_max0_perf_core
     parameter int          PATENT_EPOCH = 2026,
     parameter logic [31:0] RESET_PC     = 32'h0000_0000,
     parameter logic [31:0] PERIPHBASE   = 32'h1F00_0000,
-    parameter bit          ENABLE_VFP   = 1'b1,
-    parameter bit          ALLOW_HW_DIV = 1'b1
+    parameter bit          ENABLE_VFP        = 1'b1,
+    parameter bit          ALLOW_HW_DIV      = 1'b1,
+    parameter bit          ENABLE_DUAL_ISSUE = 1'b1
 )(
     input  logic        clk,
     input  logic        rst_n,
@@ -617,6 +618,7 @@ module radix_max0_perf_core
     leg_uop_t    vfp_uop_mux;
     logic [31:0] vfp_res;
     logic [3:0]  vfp_nzcv_out;
+    logic [4:0]  vfp_exc_out;
 
     assign s0_is_vfp   = (uop0.uclass == UOP_VFP);
     assign s1_is_vfp   = (uop1.uclass == UOP_VFP);
@@ -630,17 +632,20 @@ module radix_max0_perf_core
                 .ext_op         (vfp_uop_mux.sub_op),
                 .is_signed      (vfp_uop_mux.is_signed),
                 .cvt_rz         (vfp_uop_mux.imm_c),
+                .cmp_quiet_exc  (vfp_uop_mux.imm_c),
                 .imm32          (vfp_uop_mux.imm32),
                 .vd_in          (vfp_s[vfp_uop_mux.vfp_vd]),
                 .vn_in          (vfp_s[vfp_uop_mux.vfp_vn]),
                 .vm_in          (vfp_s[vfp_uop_mux.vfp_vm]),
                 .fpscr_nzcv_in  (fpscr_nzcv),
                 .res_f32        (vfp_res),
-                .fpscr_nzcv_out (vfp_nzcv_out)
+                .fpscr_nzcv_out (vfp_nzcv_out),
+                .fpscr_exc_out  (vfp_exc_out)
             );
         end else begin : gen_no_vfp
             assign vfp_res      = 32'd0;
             assign vfp_nzcv_out = fpscr_nzcv;
+            assign vfp_exc_out  = 5'd0;
         end
     endgenerate
 
@@ -784,14 +789,23 @@ module radix_max0_perf_core
         mmu_lookup(lsu_check_va, lsu_check_wr, 1'b0, dmmu_hit, dmmu_fault, dmmu_fs, dmmu_dom, dmmu_paddr, dmmu_cache);
     end
 
-    // Unaligned cross-32-bit-word check (handled by 2-word ST_UNALIGN in Slot 0)
+    // Unaligned cross-32-bit-word & ARMv7-A Alignment Fault (SCTLR.A=1 or Strongly-Ordered SCTLR.M=0)
     logic s0_cross_word, s1_cross_word;
+    logic s0_unaligned, s1_unaligned, s0_align_fault, s1_align_fault;
     assign s0_cross_word = (s0_is_load || s0_is_store) &&
                            ((uop0.mem_size == 2'b10 && ls0_eff_va[1:0] != 2'b00) ||
                             (uop0.mem_size == 2'b01 && ls0_eff_va[1:0] == 2'b11));
     assign s1_cross_word = s1_uses_lsu &&
                            ((uop1.mem_size == 2'b10 && ls1_eff_va[1:0] != 2'b00) ||
                             (uop1.mem_size == 2'b01 && ls1_eff_va[1:0] == 2'b11));
+    assign s0_unaligned   = (s0_is_load || s0_is_store) &&
+                            ((uop0.mem_size == 2'b10 && ls0_eff_va[1:0] != 2'b00) ||
+                             (uop0.mem_size == 2'b01 && ls0_eff_va[0]   != 1'b0));
+    assign s1_unaligned   = s1_uses_lsu &&
+                            ((uop1.mem_size == 2'b10 && ls1_eff_va[1:0] != 2'b00) ||
+                             (uop1.mem_size == 2'b01 && ls1_eff_va[0]   != 1'b0));
+    assign s0_align_fault = s0_unaligned && (!cp15_sctlr[0] || cp15_sctlr[1]);
+    assign s1_align_fault = s1_unaligned && (!cp15_sctlr[0] || cp15_sctlr[1]);
 
     // Coherent L1 D-Cache Lookup + Pending Store-Buffer Forwarding
     logic [5:0]  dc_idx;
@@ -938,11 +952,11 @@ module radix_max0_perf_core
 
         s0_pc_redir = s0_branch_taken || (uop0.uclass == UOP_BX) || w0_m[15];
 
-        // Single LSU Pipe check (at most one of Slot 0 / Slot 1 uses LSU; no exclusives or cross-word unaligned)
+        // Single LSU Pipe check (at most one of Slot 0 / Slot 1 uses LSU; no exclusives, alignment faults, or cross-word unaligned)
         s0_lsu_ok = !(s0_is_load || s0_is_store) ||
-                    (!uop0.mem_excl && !s0_cross_word && (!cond0_pass || (dmmu_hit && !dmmu_fault)));
+                    (!uop0.mem_excl && !s0_cross_word && !s0_align_fault && (!cond0_pass || (dmmu_hit && !dmmu_fault)));
         s1_lsu_ok = !s1_uses_lsu ||
-                    (!(s0_is_load || s0_is_store) && !s1_cross_word && (!cond1_pass || (dmmu_hit && !dmmu_fault)));
+                    (!(s0_is_load || s0_is_store) && !s1_cross_word && !s1_align_fault && (!cond1_pass || (dmmu_hit && !dmmu_fault)));
 
         // Single VFP Pipe check (at most one of Slot 0 / Slot 1 uses VFP, and VFP enabled in CPACR & FPEXC)
         s1_vfp_ok = !s1_is_vfp || (!s0_is_vfp && vfp_access_ok() && vfp_fpexc[30]);
@@ -964,7 +978,7 @@ module radix_max0_perf_core
 
         flag_hazard = (cond0_pass && s0_modifies_nzcv) && ((uop1.cond != 4'hE) || s1_uses_carry);
 
-        if ((state == ST_RUN) && !(dbus_req && !dbus_ready) &&
+        if (ENABLE_DUAL_ISSUE && (state == ST_RUN) && !(dbus_req && !dbus_ready) &&
             !fiq_pending_take && !irq_pending_take &&
             immu0_hit && !immu0_fault && !uop0.illegal && !uop0.quarantined && !s0_vfp_trap &&
             immu1_hit && !immu1_fault && immu1_contig_ok && slot1_eligible &&
@@ -1023,7 +1037,7 @@ module radix_max0_perf_core
 
     always_comb begin
         excl_op = 2'b00;
-        if ((state == ST_RUN) && !(dbus_req && !dbus_ready) && (fiq_pending_take || irq_pending_take)) begin
+        if (ENABLE_DUAL_ISSUE && (state == ST_RUN) && !(dbus_req && !dbus_ready) && (fiq_pending_take || irq_pending_take)) begin
             excl_op = 2'b11;
         end else if (s0_pipe_fire && cond0_pass) begin
             if (uop0.uclass == UOP_LOAD && uop0.mem_excl)       excl_op = 2'b01;
@@ -1405,10 +1419,12 @@ module radix_max0_perf_core
                                     UOP_VFP: if (ENABLE_VFP) begin
                                         if (uop0.sub_op >= 4'd1 && uop0.sub_op <= 4'd8) begin
                                             vfp_s[uop0.vfp_vd] <= vfp_res;
+                                            fpscr_low[4:0]     <= fpscr_low[4:0] | vfp_exc_out;
                                             dbg_s0_vfp_we <= 1'b1; dbg_s0_vfp_wa <= uop0.vfp_vd; dbg_s0_vfp_wd <= vfp_res;
                                         end else case (uop0.vfp_op)
                                             VFP_ADD_F32, VFP_SUB_F32, VFP_MUL_F32, VFP_MLA_F32, VFP_MLS_F32, VFP_MOV_S2S: begin
                                                 vfp_s[uop0.vfp_vd] <= vfp_res;
+                                                fpscr_low[4:0]     <= fpscr_low[4:0] | vfp_exc_out;
                                                 dbg_s0_vfp_we <= 1'b1; dbg_s0_vfp_wa <= uop0.vfp_vd; dbg_s0_vfp_wd <= vfp_res;
                                             end
                                             VFP_MOV_G2S: begin
@@ -1421,6 +1437,7 @@ module radix_max0_perf_core
                                             end
                                             VFP_CMP_F32, VFP_CMPZ_F32: begin
                                                 fpscr_nzcv     <= vfp_nzcv_out;
+                                                fpscr_low[4:0] <= fpscr_low[4:0] | vfp_exc_out;
                                                 mid_fpscr_nzcv = vfp_nzcv_out;
                                             end
                                             VFP_MRS: begin
@@ -1543,15 +1560,20 @@ module radix_max0_perf_core
                                     UOP_VFP: if (ENABLE_VFP) begin
                                         if (uop1.sub_op >= 4'd1 && uop1.sub_op <= 4'd8) begin
                                             vfp_s[uop1.vfp_vd] <= vfp_res;
+                                            fpscr_low[4:0]     <= fpscr_low[4:0] | vfp_exc_out;
                                         end else case (uop1.vfp_op)
-                                            VFP_ADD_F32, VFP_SUB_F32, VFP_MUL_F32, VFP_MLA_F32, VFP_MLS_F32, VFP_MOV_S2S:
+                                            VFP_ADD_F32, VFP_SUB_F32, VFP_MUL_F32, VFP_MLA_F32, VFP_MLS_F32, VFP_MOV_S2S: begin
                                                 vfp_s[uop1.vfp_vd] <= vfp_res;
+                                                fpscr_low[4:0]     <= fpscr_low[4:0] | vfp_exc_out;
+                                            end
                                             VFP_MOV_G2S:
                                                 vfp_s[uop1.vfp_vd] <= s1_rn;
                                             VFP_MOV_S2G:
                                                 write_banked_gpr(uop1.rd, vfp_s[uop1.vfp_vn]);
-                                            VFP_CMP_F32, VFP_CMPZ_F32:
-                                                fpscr_nzcv <= vfp_nzcv_out;
+                                            VFP_CMP_F32, VFP_CMPZ_F32: begin
+                                                fpscr_nzcv     <= vfp_nzcv_out;
+                                                fpscr_low[4:0] <= fpscr_low[4:0] | vfp_exc_out;
+                                            end
                                             default: ;
                                         endcase
                                     end
@@ -1561,6 +1583,21 @@ module radix_max0_perf_core
                             end
 
                             cpsr_nzcv <= final_nzcv;
+                        end
+                        // -----------------------------------------------------
+                        // 5b. Slot 0 Alignment Fault (SCTLR.A=1 or Strongly-Ordered SCTLR.M=0)
+                        // -----------------------------------------------------
+                        else if (cond0_pass && s0_align_fault) begin
+                            cp15_dfar      <= ls0_eff_va;
+                            cp15_dfsr      <= {20'd0, s0_is_store, 7'd0, 4'h1};
+                            spsr_abt       <= pack_cpsr();
+                            abt_lr         <= pc + 32'd8;
+                            cpsr_mode      <= MODE_ABT;
+                            cpsr_a         <= 1'b1; cpsr_i <= 1'b1; cpsr_t <= cp15_sctlr[30]; cpsr_it <= 8'h00;
+                            excl_armed     <= 1'b0;
+                            pc             <= exc_vec_base() + 32'h0000_0010;
+                            dbg_trap_event <= 1'b1;
+                            dbg_exec_pc0   <= pc;
                         end
                         // -----------------------------------------------------
                         // 6. Slot 0 Data MMU Miss -> Hardware Page-Table Walk
@@ -2070,6 +2107,7 @@ module radix_max0_perf_core
                                     UOP_VFP: if (ENABLE_VFP) begin
                                         if (uop0.sub_op >= 4'd1 && uop0.sub_op <= 4'd8) begin
                                             vfp_s[uop0.vfp_vd] <= vfp_res;
+                                            fpscr_low[4:0]     <= fpscr_low[4:0] | vfp_exc_out;
                                         end else if (uop0.sub_op == 4'd9) begin
                                             // VMSR FPSCR / FPEXC
                                             case (uop0.sysm[3:0])
@@ -2099,14 +2137,18 @@ module radix_max0_perf_core
                                                 vfp_s[uop0.vfp_vm + 5'd1] <= s0_ra;
                                             end
                                         end else case (uop0.vfp_op)
-                                            VFP_ADD_F32, VFP_SUB_F32, VFP_MUL_F32, VFP_MLA_F32, VFP_MLS_F32, VFP_MOV_S2S:
+                                            VFP_ADD_F32, VFP_SUB_F32, VFP_MUL_F32, VFP_MLA_F32, VFP_MLS_F32, VFP_MOV_S2S: begin
                                                 vfp_s[uop0.vfp_vd] <= vfp_res;
+                                                fpscr_low[4:0]     <= fpscr_low[4:0] | vfp_exc_out;
+                                            end
                                             VFP_MOV_G2S:
                                                 vfp_s[uop0.vfp_vd] <= s0_rn;
                                             VFP_MOV_S2G:
                                                 write_banked_gpr(uop0.rd, vfp_s[uop0.vfp_vn]);
-                                            VFP_CMP_F32, VFP_CMPZ_F32:
-                                                fpscr_nzcv <= vfp_nzcv_out;
+                                            VFP_CMP_F32, VFP_CMPZ_F32: begin
+                                                fpscr_nzcv     <= vfp_nzcv_out;
+                                                fpscr_low[4:0] <= fpscr_low[4:0] | vfp_exc_out;
+                                            end
                                             VFP_MRS: begin
                                                 if (uop0.set_flags) cpsr_nzcv <= fpscr_nzcv;
                                                 else begin

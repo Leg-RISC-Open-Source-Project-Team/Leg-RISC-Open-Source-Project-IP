@@ -46,7 +46,7 @@ set vfp_v  [bscan_read_reg 0x26]
 puts "========================================================================"
 puts " LIVE MIZAR Z7 SINGLE-CORE REPORT: RADIX-MAX0 (MPCORE-CLASS, MMU+VFP)"
 puts [format " Magic=0x%08X | Sig=0x%08X (expect 0x114CCAFE) | MIDR=0x%08X | CBAR=0x%08X" $magic $sig $midr $cbar]
-puts [format " 2-Level MMU VA(0x80000000)=0x%08X (PTWs=%u, D$Hits=%u) | SGI+PPI29=0x%08X" $va_val $ptws $dchits $irqs]
+puts [format " 2-Level MMU VA(0x80000000)=0x%08X (PTWs=%u, DCacheHits=%u) | SGI+PPI29=0x%08X" $va_val $ptws $dchits $irqs]
 puts [format " LDREX/STREX=%u/100 | Hardware VFP FP32=0x%08X (expect 0x44978000) | Retired=%u" $excl_c $vfp_v $inst0]
 puts "========================================================================"
 disconnect

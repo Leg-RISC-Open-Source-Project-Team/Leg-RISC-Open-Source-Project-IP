@@ -1,0 +1,39 @@
+attempting to launch hw_server
+
+****** Xilinx hw_server v2026.1
+  **** Build date : May 29 2026 at 14:55:19
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+
+INFO: hw_server application started
+INFO: Use Ctrl-C to exit hw_server application
+
+
+
+****** Xilinx hw_server v2026.1
+
+  **** Build date : May 29 2026 at 14:55:19
+
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+
+    ** Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+
+
+
+INFO: hw_server application started
+
+INFO: Use Ctrl-C to exit hw_server application
+
+
+
+
+INFO: To connect to this hw_server instance use url: TCP:127.0.0.1:3121
+
+
+
+========================================================================
+ LIVE MIZAR Z7 SINGLE-CORE REPORT: RADIX-EMBEDDED0PLUS (M0+, STRICT_V6M=1)
+ Magic=0x4D305032 ('M0P2') | Sig=0xE60BCAFE (expect 0xE60BCAFE)
+ CPUID=0x4C06C601 | MPU_TYPE=0x00000800 | SRAM_VTOR+MPU_Faults_Recovered=1 (expect 1)
+ 1-Cycle Fast IOPORT: 4_Ops_Cycles=13 | GPIO_OUT=0x3D005AA5 (Writes=6) | Retired=666205
+========================================================================

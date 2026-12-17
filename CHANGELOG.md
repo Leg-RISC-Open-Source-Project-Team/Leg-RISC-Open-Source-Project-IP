@@ -4,6 +4,15 @@
 
 ---
 
+## [`Leg2026-12`] — 2026-12-17
+
+- **完成 `Leg v6` 全三核单核 Mizar Z7 (`xc7z020clg400-2`) 物理 FPGA 实板比特流编译与 JTAG `BSCANE2` 签核**：
+  - `Radix-Embedded0` (1-Core M0, `STRICT_V6M=1`): `9,584` LUTs (`18.02%`), `2,622` FFs, `4` DSP48E1, `WNS +18.534 ns`, `Sig = 0xE600CAFE`, `CRC32 = 0xCBF43926`, 实板退休 `463,996` 条指令；
+  - `Radix-Embedded0Plus` (1-Core M0+, `STRICT_V6M=1`): `11,385` LUTs (`21.40%`), `4,083` FFs, `4` DSP48E1, `WNS +18.534 ns`, `Sig = 0xE60BCAFE`, `VTOR`+`PMSAv6` MPU 越权恢复 `1/1`, 1 拍 `IOPORT` `0x3D005AA5`, 实板退休 `666,205` 条指令；
+  - `Radix-Max0` (1-Core `MPCore` + 二级 MMU + L1 D$ + VFP): `42,138` LUTs (`79.21%`), `8,896` FFs, `6` DSP48E1, `WNS +18.388 ns`, `Sig = 0x114CCAFE`, `VA(0x80000000) = 0x5C00C0DE`, `SGI+PPI29 = 0x00010001`, `LDREX/STREX = 100/100`, `VFP FP32 = 0x44978000`, 实板退休 `750,142` 条指令。
+
+---
+
 ## [`Leg2026-11`] — 2026-12-17
 
 - **正式开源独立多核侦听控制互联 IP `LegSCU`（`cores/leg-scu/`）**：独立拆出可复用的 1–8 核 1 周期写穿 L1 D-Cache 侦听失效广播器与全局 `LDREX`/`STREX` 独占监视器，附带自检测试台、FuseSoC `.core` 与中/英/日三语 TRM；

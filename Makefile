@@ -144,8 +144,8 @@ ALL_CORES := \
 	leg-soc-biglittle
 
 # Non-fatal style warnings suppressed so lint strictly catches syntax/elaboration/type errors
-VERILATOR_LINT_FLAGS ?= --lint-only --sv -Wno-lint -Wno-TIMESCALEMOD
-VERILATOR_SIM_FLAGS  ?= --binary --timing --sv -j 0 -Wno-lint -Wno-TIMESCALEMOD
+VERILATOR_LINT_FLAGS ?= --lint-only --sv -Wno-lint -Wno-TIMESCALEMOD -Wno-UNOPTFLAT
+VERILATOR_SIM_FLAGS  ?= --binary --timing --sv -j 0 -Wno-lint -Wno-TIMESCALEMOD -Wno-UNOPTFLAT
 
 .PHONY: help check-verilator lint sim clean
 

@@ -1,0 +1,12 @@
+{
+  "name": "Radix-Max0Performance",
+  "profile": "Legv7Max (Cortex-A7 Class)",
+  "version": "Leg2026-11",
+  "midr": "0x4C0FC075",
+  "license": "Apache-2.0",
+  "microarchitecture": "96-bit Fetch + Restricted Dual-Decode + In-Order Partial Dual-Issue + 2-Level VMSAv7 MMU (TTBR0/TTBR1/ASID) + VFPv3-D16 + LegSCU/LegDIC SMP",
+  "verification": {
+    "qemu_cortex_a7_lockstep": "23/26 suites 100.0000% PASS (278,487 / 278,522 bit-level checks = 99.9874%, 1,499 dual-issue pairs, A32/T32 C kernel 1.560 single-core IPC)",
+    "dual_core_smp_xsim": "100% PASS (0xA702CAFE, MIDR=0x4C0FC075, SCU_CFG=0x31, 2,791 dual-issue pairs across 2 cores, 1.840 full-boot / ~2.9+ parallel Dual-Core Cluster IPC)"
+  }
+}

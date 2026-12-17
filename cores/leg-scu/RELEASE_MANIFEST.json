@@ -1,0 +1,12 @@
+{
+  "name": "LegSCU",
+  "version": "Leg2026-11",
+  "license": "Apache-2.0",
+  "cores_supported": "1..8",
+  "top_module": "leg_scu",
+  "verification": {
+    "standalone_tb": "tb/tb_leg_scu.sv (4-core snoop broadcast, same-cycle STREX tie-break, write-snoop LDREX invalidation, SCU_INV_ALL \u2014 100% PASS)",
+    "system_smp_os": "4-Core Radix-Max0 LegSMP-OS (4,540 hardware L1 D$ snoop invalidations across 473 cross-CPU thread migrations \u2014 100% PASS)",
+    "dual_core_a7": "Dual-Core Radix-Max0Performance (A7-class) coherent SMP \u2014 100% PASS"
+  }
+}

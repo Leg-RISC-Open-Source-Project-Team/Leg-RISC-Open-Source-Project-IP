@@ -4,29 +4,28 @@
 
 # Leg RISC Open Source Project — Leg Radix プロセッサ＆相互接続 IP コア
 
-### ネイティブ・クリーンルーム設計によるマルチコア相互接続・Leg v7 / Leg v6 全系列 IP コア＆SoC 基盤
+### ネイティブ・クリーンルーム設計によるマルチコア一貫性相互接続・`Leg v7` / `Leg v6` 全9 IP ポートフォリオ
 
 [**简体中文**](./README.md) · [**English**](./README.en.md) · **日本語**
 
-[![Working Group](https://img.shields.io/badge/Org-Leg--RISC--Open--Source--Project--Team-0F172A)](https://github.com/Leg-RISC-Open-Source-Project-Team)
-[![Release](https://img.shields.io/badge/Release-Leg2026--10-2563EB)](./CHANGELOG.md)
-[![LegFabric-MC](https://img.shields.io/badge/LegFabric--MC-2..8_Core_Interconnect-0284C7)](./cores/leg-fabric-mc/)
-[![Leg v7 Cores](https://img.shields.io/badge/Leg_v7-Embedded3_%7C_RT4_%7C_Max9-059669)](./cores/radix-max9/)
-[![Leg v6 Cores](https://img.shields.io/badge/Leg_v6_(v7--Compat)-Embedded0_%7C_Embedded0Plus_%7C_Radix--Max0-16A34A)](./cores/radix-max0/)
+[![Release](https://img.shields.io/badge/Release-Leg2026--11-2563EB)](./CHANGELOG.md)
+[![Interconnect](https://img.shields.io/badge/Interconnect-LegFabric--MC_%7C_LegSCU-0284C7)](./cores/leg-scu/)
 [![License](https://img.shields.io/badge/License-Apache--2.0-7C3AED)](./LICENSE)
 
 </div>
 
 ---
 
-## 公開済み IP コア＆技術マニュアル一覧（`Leg2026-10`）
+## 公開済み IP コア＆検証実績一覧（全9モジュール · `Leg2026-11`）
 
-| IP 名 | プロファイル | トップ＆SoC モジュール | 主な特徴・検証実績 | 技術マニュアル (TRM) |
-| :--- | :---: | :--- | :--- | :--- |
-| **[`LegFabric-MC`](./cores/leg-fabric-mc/)** | `2..8` コア相互接続 | `leg_fabric_mc.sv` · `radix_embedded3_mc_cluster.sv` | 4バンク共有 LUTRAM SRAM + グローバル `LDREX`/`STREX` + 32 HW スピンロック + IPI；**2/3/4コア `Radix-Embedded3` (`1.609`/`2.445`/`3.298` IPC) PASS** | [**JA**](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.ja.md) · [**中文**](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.en.md) |
-| **[`Radix-Embedded0`](./cores/radix-embedded0/)** | `Legv6Embedded` (M0) | `radix_embedded0_core.sv` · `radix_embedded0_mcu_soc.sv` | v7互換 3段パイプライン (`0.807 IPC`)、2ビット優先度 32入力 `LegVIC`、`-mcpu=cortex-m0` PASS (`0xE600CAFE`) | [**JA**](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.ja.md) · [**中文**](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.en.md) |
-| **[`Radix-Embedded0Plus`](./cores/radix-embedded0plus/)** | `Legv6Embedded` (M0+) | `radix_embedded0plus_core.sv` · `radix_embedded0plus_dual_mcu_soc.sv` | **2段ゼロバブルパイプライン** (`0.977` 単コア / `1.906` デュアルコア IPC)、SRAM `VTOR`、**1サイクル `IOPORT`**、**8領域 `PMSAv6` MPU**、RP2040クラス 2コア SoC (`0xE60BCAFE`) | [**JA**](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) · [**中文**](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) |
-| **[`Radix-Max0`](./cores/radix-max0/)** | `Legv6SMP` (`ARM11 MPCore` 級) | `radix_max0_core.sv` · `radix_max0_cluster.sv` | **1〜4コア キャッシュ一貫性 SMP** (`PERIPHBASE=0x1F000000`：`LegSCU` L1 D$ スヌープ + `LegDIC` 3D `SGI`/`PPI #29`) + 2段 MMU + VFP；4コア **`2.706 IPC`** (`0x114CCAFE`) | [**JA**](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.ja.md) · [**中文**](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.en.md) |
-| **[`Radix-Embedded3`](./cores/radix-embedded3/)** | `Legv7Embedded` | `radix_embedded3_core.sv` · `embedded3_mcu_soc.sv` | 3段ハーバード 0ウェイト；Mizar Z7 実機 **`0.879 IPC` + 未改変 FreeRTOS V11.1.0 連続 888.69万サイクル PASS + 2〜4コア `LegFabric-MC` 対応** | [**JA**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) · [**中文**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) |
-| **[`Radix-RT4`](./cores/radix-rt4/)** | `Legv7Realtime` | `radix_rt4_core.sv` · `rt4_soc.sv` | 2命令インオーダ + `ITCM`/`DTCM` + 8領域 MPU；実機 **`1.602 IPC` + CoreMark `3.92`/`3.74` CM/MHz** | [**JA**](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.ja.md) · [**中文**](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.en.md) |
-| **[`Radix-Max9`](./cores/radix-max9/)** | `Legv7Max` | `radix_max9_core.sv` · `max9_zynq_linux_soc.sv` | 2命令アウトオブオーダ + 2段 `VMSAv7` MMU + `VFPv3-D16`；実機 **`1.918 IPC` + Zynq `S_AXI_HP0` Linux VMM PASS** | [**JA**](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) · [**中文**](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [**EN**](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) |
+| IP 名 | プロファイル | 主な検証実績（QEMU ロックステップ / OS / 実機） | 技術マニュアル |
+| :--- | :---: | :--- | :--- |
+| **[`LegFabric-MC`](./cores/leg-fabric-mc/)** | `2..8` コア相互接続 | Mizar Z7 4コア E3 実機 PASS (`WNS +17.83 ns`) + 4コア FreeRTOS V11.1.0 (`2.742 IPC`) | [**JA**](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| **[`LegSCU`](./cores/leg-scu/)** | `1..8` コア SCU | 独立 4コア検証 PASS + 4コア `Radix-Max0` `LegSMP-OS` (`4,540` 回スヌープ無効化) | [**JA**](./cores/leg-scu/docs/LEG_SCU_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| **[`Radix-Embedded0`](./cores/radix-embedded0/)** | `Legv6Embedded` (M0) | QEMU `cortex-m0` `15/15` `100.000%` + 未改変 FreeRTOS `GCC/ARM_CM0` PASS (`0.721 IPC`) | [**JA**](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| **[`Radix-Embedded0Plus`](./cores/radix-embedded0plus/)** | `Legv6Embedded` (M0+) | QEMU `7/7` `100.000%` + 2コア FreeRTOS (`VTOR`+MPU+1サイクル `IOPORT`、`1.646 IPC`) | [**JA**](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| **[`Radix-Max0`](./cores/radix-max0/)** | `Legv6SMP` (`MPCore`) | QEMU `arm11mpcore` `4/4` `100.000%` + 4コア `LegSMP-OS` (`473` 回マイグレーション、`2.962 IPC`) | [**JA**](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| **[`Radix-Max0Performance`](./cores/radix-max0-performance/)** | `Legv7Max` (A7 部分2発行) | QEMU `cortex-a7` `99.9874%`（単コア `1.560 IPC`）+ デュアルコア SMP (`2,791` 回2発行、`0xA702CAFE`) | [**JA**](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| **[`Radix-Embedded3`](./cores/radix-embedded3/)** | `Legv7Embedded` (M3) | Mizar Z7 実機 FreeRTOS V11.1.0 888.69万サイクル PASS + 4コア実機 PASS | [**JA**](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| **[`Radix-RT4`](./cores/radix-rt4/)** | `Legv7Realtime` (R4) | Mizar Z7 実機 `1.602 IPC` + CoreMark `3.92`/`3.74` CM/MHz + FreeRTOS `ARM_CRx` | [**JA**](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| **[`Radix-Max9`](./cores/radix-max9/)** | `Legv7Max` (A9 OoO) | Mizar Z7 実機 `1.918 IPC` + Zynq `S_AXI_HP0` DDR3 Linux VMM PASS | [**JA**](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |

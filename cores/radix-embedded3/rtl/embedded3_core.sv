@@ -83,6 +83,7 @@ module embedded3_core
     logic        systick_pending;
     logic [7:0]  nvic_iser;
     logic [7:0]  nvic_ipend;
+    logic [7:0]  ext_irq_prev;
 
     // Priority-based exception model (FreeRTOS-ready): 4 implemented priority bits
     localparam logic [7:0] PRIO_MASK = 8'hF0;
@@ -361,6 +362,7 @@ module embedded3_core
             systick_pending <= 1'b0;
             nvic_iser       <= 8'h00;
             nvic_ipend      <= 8'h00;
+            ext_irq_prev    <= 8'h00;
             for (int i = 0; i < 8; i++) nvic_ipr[i] <= 8'h00;
             shpr_svc        <= 8'h00;
             shpr_pendsv     <= 8'h00;
@@ -393,8 +395,15 @@ module embedded3_core
         end else begin
             perf_cycles <= perf_cycles + 32'd1;
 
-            // Latch external IRQ pulses
-            nvic_ipend <= nvic_ipend | ext_irq;
+            // Latch external IRQ pulses and active-outside-service level IRQs
+            ext_irq_prev <= ext_irq;
+            for (int i = 0; i < 8; i++) begin
+                logic in_svc;
+                in_svc = exc_active[16+i] ||
+                         ((state == ST_EXC_PUSH || state == ST_EXC_VEC) && (exc_num_latched == (9'd16 + 9'(i))));
+                if ((ext_irq[i] && !ext_irq_prev[i]) || (ext_irq[i] && !in_svc))
+                    nvic_ipend[i] <= 1'b1;
+            end
 
             // SysTick 24-bit Down-Counter
             if (syst_csr[0]) begin

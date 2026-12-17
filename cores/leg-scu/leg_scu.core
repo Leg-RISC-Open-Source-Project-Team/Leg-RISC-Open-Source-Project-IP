@@ -1,0 +1,21 @@
+CAPI=2:
+name: leg:interconnect:leg_scu:1.0.0
+description: Clean-Room Parameterizable 1..8 Core Snoop Control Unit (LegSCU) — 1-Cycle Write-Through L1 D-Cache Coherency Snoop Broadcaster & Global Exclusive Monitor
+
+filesets:
+  rtl:
+    files:
+      - rtl/leg_scu.sv
+    file_type: systemVerilogSource
+  tb:
+    files:
+      - tb/tb_leg_scu.sv
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: leg_scu
+  sim:
+    filesets: [rtl, tb]
+    toplevel: tb_leg_scu

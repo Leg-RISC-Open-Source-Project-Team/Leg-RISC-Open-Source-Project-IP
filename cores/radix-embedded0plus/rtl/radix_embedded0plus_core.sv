@@ -90,7 +90,7 @@ module radix_embedded0plus_core
     logic [23:0] syst_rvr, syst_cvr;
     logic [2:0]  syst_csr;
     logic        syst_countflag, systick_pending, pendsv_pending;
-    logic [31:0] nvic_iser, nvic_ipend;
+    logic [31:0] nvic_iser, nvic_ipend, ext_irq_prev;
     logic [7:0]  nvic_ipr [0:31];
     logic [7:0]  shpr_svc, shpr_pendsv, shpr_systick;
     logic [47:0] exc_active;
@@ -423,6 +423,7 @@ module radix_embedded0plus_core
             pendsv_pending  <= 1'b0;
             nvic_iser       <= 32'd0;
             nvic_ipend      <= 32'd0;
+            ext_irq_prev    <= 32'd0;
             for (int i = 0; i < 32; i++) nvic_ipr[i] <= 8'h00;
             shpr_svc        <= 8'h00;
             shpr_pendsv     <= 8'h00;
@@ -441,8 +442,15 @@ module radix_embedded0plus_core
             perf_irqs       <= 32'd0;
             state           <= ST_RESET_VEC0;
         end else begin
-            perf_cycles <= perf_cycles + 32'd1;
-            nvic_ipend  <= nvic_ipend | ext_irq;
+            perf_cycles  <= perf_cycles + 32'd1;
+            ext_irq_prev <= ext_irq;
+            for (int i = 0; i < 32; i++) begin
+                logic in_svc;
+                in_svc = exc_active[16+i] ||
+                         ((state == ST_EXC_PUSH || state == ST_EXC_VEC) && (exc_num_latched == (9'd16 + 9'(i))));
+                if ((ext_irq[i] && !ext_irq_prev[i]) || (ext_irq[i] && !in_svc))
+                    nvic_ipend[i] <= 1'b1;
+            end
             if (event_in || |(ext_irq)) event_reg <= 1'b1;
 
             if (syst_csr[0]) begin

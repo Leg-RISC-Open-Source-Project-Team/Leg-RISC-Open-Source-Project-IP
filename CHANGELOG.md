@@ -4,6 +4,17 @@
 
 ---
 
+## [`Leg2026-11`] — 2026-12-17
+
+- **正式开源独立多核侦听控制互联 IP `LegSCU`（`cores/leg-scu/`）**：独立拆出可复用的 1–8 核 1 周期写穿 L1 D-Cache 侦听失效广播器与全局 `LDREX`/`STREX` 独占监视器，附带自检测试台、FuseSoC `.core` 与中/英/日三语 TRM；
+- **正式开源 Cortex-A7 级受限双译 + 顺序部分双发核 `Radix-Max0Performance`（`cores/radix-max0-performance/`）**：完整 `Legv7Max` 指令集、96-bit 取指窗口、非对称受限双译 + 部分双发、`TTBR0/1` `VMSAv7` MMU、`VFPv3-D16`；QEMU `-cpu cortex-a7` 锁步 `99.9874%`（`23/26` 套 `100%`，单核热核 `1.560 IPC`），双核 SMP 集群 (`0xA702CAFE`，`2,791` 次部分双发) 100% 通过；
+- **全系锁步与 OS/RTOS 系统级验收达成并合入 `LegVIC` 电平中断修复**：
+  - `Leg v6` 全三核（`Radix-Embedded0` 双模式、`Radix-Embedded0Plus`、`Radix-Max0`）26/26 套 QEMU 逐指令锁步 **`100.0000%` 零差异**（`10,606` 条指令、`331,818` 次位级校验）；
+  - 未修改原版 **FreeRTOS V11.1.0** 在 `Radix-Embedded0` (`STRICT_V6M=1`)、双核 `Radix-Embedded0Plus` (`VTOR`+MPU+1 拍 `IOPORT`) 与 4 核 `Radix-Embedded3` + `LegFabric-MC` 3/3 套 100% 通过；
+  - 4 核 `Radix-Max0` 抢占式 **`LegSMP-OS`**（高半区 `0xC000_0000` + 8 线程 `MODE_USR` `ASID` + `375` 次抢占 + `473` 次跨核迁移 + 4KB `COW` + `4,540` 次 `LegSCU` 硬件侦听失效，`2.962` 集群 IPC）100% 通过。
+
+---
+
 ## [`Leg2026-10`] — 2026-12-17
 
 - **`ARM11 MPCore` 级多核应用处理器正式纳入 `Leg Radix` 统一命名规范：`Radix-Max0`**：

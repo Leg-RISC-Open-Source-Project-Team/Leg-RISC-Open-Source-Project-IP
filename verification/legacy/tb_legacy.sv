@@ -46,6 +46,18 @@ module tb_legacy;
         .ibus_paddr(fetch), .ibus_rdata0(rom(fetch)), .ibus_rdata1(rom(fetch+4)),
         .dbus_req(req), .dbus_we(we), .dbus_be(be), .dbus_paddr(addr),
         .dbus_wdata(data), .dbus_rdata('0), .ext_fiq(1'b0)
+`ifdef M9U
+        , .ibus_rdata2(rom(fetch+8)), .ibus_rdata3(rom(fetch+12))
+`endif
+`ifdef M9P
+        `define MAX9_WIDE
+`elsif M9U
+        `define MAX9_WIDE
+`endif
+`ifdef MAX9_WIDE
+        , .dbus_ready(1'b1), .strex_ok(1'b1), .snoop_valid(1'b0),
+        .snoop_paddr('0), .scu_inv_all(1'b0), .pf_ready(1'b0), .pf_data('0)
+`endif
 `ifdef MAX0
         , .dbus_ready(1'b1), .excl_strex_ok(1'b1), .snoop_valid(1'b0),
         .snoop_paddr('0), .scu_inv_all(1'b0), .event_in(1'b0)
@@ -58,6 +70,11 @@ module tb_legacy;
 
     initial begin
         int stores;
+`ifdef M9P
+        if ($size(dut.engine.rob)!=32 || $bits(dut.engine.rob_head)!=5) $fatal(1,"M9P ROB");
+`elsif M9U
+        if ($size(dut.engine.rob)!=64 || $bits(dut.engine.rob_head)!=6) $fatal(1,"M9U ROB");
+`endif
         stores=0;
         repeat(4) @(negedge clk);
         rst_n=1;

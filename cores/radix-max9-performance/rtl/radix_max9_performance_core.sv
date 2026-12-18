@@ -61,11 +61,13 @@ module radix_max9_performance_core
     output logic [31:0] pf_fills, pf_uses,
     output logic coherent_en
 );
+    localparam int ROB_ENTRIES = 32;
     max9_core #(
+        .ROB_ENTRIES(ROB_ENTRIES),
         .PATENT_EPOCH(PATENT_EPOCH),
         .RESET_PC(RESET_PC),
         .CORE_ID(CORE_ID),
         .SMP(SMP),
-        .PERFORMANCE(1)
+        .PERFORMANCE(1), .ULTRA(0)
     ) engine (.ibus_rdata2(0),.ibus_rdata3(0),.*);
 endmodule

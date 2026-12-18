@@ -11,7 +11,7 @@ module radix_max9_ultra_core
     input  logic        clk,
     input  logic        rst_n,
 
-    // 64-bit Dual-Instruction Physical Fetch Bus
+    // 128-bit fetch bus, four consecutive A32 words
     output logic [31:0] ibus_paddr,
     input  logic [31:0] ibus_rdata0,
     input  logic [31:0] ibus_rdata1, ibus_rdata2, ibus_rdata3,
@@ -61,7 +61,9 @@ module radix_max9_ultra_core
     output logic [31:0] pf_fills, pf_uses,
     output logic coherent_en
 );
+    localparam int ROB_ENTRIES = 64;
     max9_core #(
+        .ROB_ENTRIES(ROB_ENTRIES),
         .PATENT_EPOCH(PATENT_EPOCH),
         .RESET_PC(RESET_PC),
         .CORE_ID(CORE_ID),

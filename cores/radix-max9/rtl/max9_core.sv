@@ -26,7 +26,8 @@ module max9_core
     parameter int CORE_ID = 0,
     parameter bit SMP = 0,
     parameter bit PERFORMANCE = 0,
-    parameter bit ULTRA = 0
+    parameter bit ULTRA = 0,
+    parameter int ROB_ENTRIES = ULTRA ? 64 : (PERFORMANCE ? 32 : 8)
 )(
     input  logic        clk,
     input  logic        rst_n,
@@ -86,7 +87,10 @@ module max9_core
 
     // =========================================================================
     // Max9Performance uses a wider rename namespace across all ROB consumers.
-    localparam int RW = ULTRA ? 6 : (PERFORMANCE ? 5 : 3);
+    localparam int RW = $clog2(ROB_ENTRIES);
+    if (ROB_ENTRIES < 8 || ROB_ENTRIES > 64 || (1 << RW) != ROB_ENTRIES) begin : invalid_depth
+        initial $fatal(1, "ROB_ENTRIES must be a power of two from 8 to 64");
+    end
     localparam int DEPTH = 1 << RW;
     localparam int BW = PERFORMANCE ? 5 : 3;
     // 1. Committed Architectural State

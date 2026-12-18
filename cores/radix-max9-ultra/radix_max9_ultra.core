@@ -9,7 +9,6 @@ filesets:
       - ../radix-max9/rtl/legv7_t32_decoder.sv
       - ../radix-max9/rtl/legv7_vfp_unit.sv
       - ../radix-max9/rtl/max9_core.sv
-      - ../radix-max9/rtl/radix_max9_core.sv
       - rtl/radix_max9_ultra_core.sv
     file_type: systemVerilogSource
 targets:

@@ -22,7 +22,7 @@ make lockstep # XSIM + QEMU / Legv7Max
 python3 verification/legacy/smoke.py radix-max9
 ```
 
-[Boot tests for seven cores](verification/legacy/) · [Requirements and instruction traces](verification/legv7max/README.md)
+[Processor boot tests](verification/legacy/) · [Requirements and instruction traces](verification/legv7max/README.md)
 
 ---
 

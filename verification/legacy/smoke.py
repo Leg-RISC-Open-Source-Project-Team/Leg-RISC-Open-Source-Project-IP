@@ -18,6 +18,8 @@ defines = {
     "radix-max0": ["MAX0"],
     "radix-max0-performance": ["MAX0", "PERF"],
     "radix-max9": [],
+    "radix-max9-performance": ["M9P"],
+    "radix-max9-ultra": ["M9U"],
 }
 parser = argparse.ArgumentParser()
 parser.add_argument("cpu", choices=defines)
@@ -26,6 +28,14 @@ cpu = args.cpu
 variables = dict(re.findall(r"^(\S+) := (.+)$", (root/"Makefile").read_text(), re.M))
 flags = ["CPU_TOP="+variables["TOP_"+cpu], *defines[cpu]]
 sources = [str(root/f) for f in variables["RTL_"+cpu].split()]
+if cpu.startswith("radix-max9-"):
+    manifest=root/"cores"/cpu/(cpu.replace("-", "_")+".core")
+    body=manifest.read_text()
+    paths=re.findall(r"^      - (.+[.]sv)$",body,re.M)
+    if [str((manifest.parent/f).resolve()) for f in paths]!=sources or (
+        "toplevel: "+variables["TOP_"+cpu] not in body
+    ):
+        raise RuntimeError("IP manifest disagrees with Makefile: "+cpu)
 sources.append(str(root/"verification/legacy/tb_legacy.sv"))
 work = root/"verification/legv7max/build"/cpu
 work.mkdir(parents=True, exist_ok=True)

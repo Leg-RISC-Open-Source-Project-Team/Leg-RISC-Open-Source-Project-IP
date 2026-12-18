@@ -46,6 +46,8 @@ jobs:
           - radix-max0
           - radix-max0-performance
           - radix-max9
+          - radix-max9-performance
+          - radix-max9-ultra
     steps:
       - uses: actions/checkout@v4
       - name: Build RTL and verify the store signature

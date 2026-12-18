@@ -20,12 +20,12 @@ RTL_radix-max0-performance := cores/radix-embedded3/rtl/legv7_pkg.sv cores/radix
 TOP_radix-max9 := radix_max9_core
 RTL_radix-max9 := cores/radix-max9/rtl/legv7_pkg.sv cores/radix-max9/rtl/legv7_alu_shifter.sv cores/radix-max9/rtl/legv7_a32_decoder.sv cores/radix-max9/rtl/legv7_t32_decoder.sv cores/radix-max9/rtl/legv7_vfp_unit.sv cores/radix-max9/rtl/max9_core.sv cores/radix-max9/rtl/radix_max9_core.sv
 TOP_radix-max9-performance := radix_max9_performance_core
-RTL_radix-max9-performance := cores/radix-max9/rtl/legv7_pkg.sv cores/radix-max9/rtl/legv7_alu_shifter.sv cores/radix-max9/rtl/legv7_a32_decoder.sv cores/radix-max9/rtl/legv7_t32_decoder.sv cores/radix-max9/rtl/legv7_vfp_unit.sv cores/radix-max9/rtl/max9_core.sv cores/radix-max9/rtl/radix_max9_core.sv cores/radix-max9-performance/rtl/radix_max9_performance_core.sv
+RTL_radix-max9-performance := cores/radix-max9/rtl/legv7_pkg.sv cores/radix-max9/rtl/legv7_alu_shifter.sv cores/radix-max9/rtl/legv7_a32_decoder.sv cores/radix-max9/rtl/legv7_t32_decoder.sv cores/radix-max9/rtl/legv7_vfp_unit.sv cores/radix-max9/rtl/max9_core.sv cores/radix-max9-performance/rtl/radix_max9_performance_core.sv
 TOP_radix-max0-plus := radix_max0_plus_core
 RTL_radix-max0-plus := cores/radix-embedded3/rtl/legv7_pkg.sv cores/radix-embedded3/rtl/legv7_alu_shifter.sv cores/radix-embedded3/rtl/legv7_a32_decoder.sv cores/radix-embedded3/rtl/legv7_t32_decoder.sv cores/leg-scu/rtl/leg_scu.sv cores/radix-max0-performance/rtl/radix_max0_perf_vfp.sv cores/radix-max0-performance/rtl/radix_max0_perf_dual_decoder.sv cores/radix-max0-performance/rtl/radix_max0_perf_core.sv cores/radix-max0-plus/rtl/radix_max0_plus_core.sv
 
 TOP_radix-max9-ultra := radix_max9_ultra_core
-RTL_radix-max9-ultra := cores/radix-max9/rtl/legv7_pkg.sv cores/radix-max9/rtl/legv7_alu_shifter.sv cores/radix-max9/rtl/legv7_a32_decoder.sv cores/radix-max9/rtl/legv7_t32_decoder.sv cores/radix-max9/rtl/legv7_vfp_unit.sv cores/radix-max9/rtl/max9_core.sv cores/radix-max9/rtl/radix_max9_core.sv cores/radix-max9-ultra/rtl/radix_max9_ultra_core.sv
+RTL_radix-max9-ultra := cores/radix-max9/rtl/legv7_pkg.sv cores/radix-max9/rtl/legv7_alu_shifter.sv cores/radix-max9/rtl/legv7_a32_decoder.sv cores/radix-max9/rtl/legv7_t32_decoder.sv cores/radix-max9/rtl/legv7_vfp_unit.sv cores/radix-max9/rtl/max9_core.sv cores/radix-max9-ultra/rtl/radix_max9_ultra_core.sv
 
 .PHONY: lint sim lockstep
 lint:

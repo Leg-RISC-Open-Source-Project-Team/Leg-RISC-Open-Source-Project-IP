@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./assets/leg-risc-logo.jpg" width="180" alt="Leg RISC Logo" />
+<img src="./assets/leg_risc_horizontal.svg" width="420" alt="Leg RISC Logo" />
 
 # Leg RISC — Processor and interconnect IP
 

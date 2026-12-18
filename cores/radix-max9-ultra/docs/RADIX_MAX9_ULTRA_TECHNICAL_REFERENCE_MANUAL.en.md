@@ -15,7 +15,7 @@
 
 ## Measured IPC & QEMU Lockstep (XSIM + QEMU Cortex-A9)
 
-All 17 suites (**4,176 / 4,176 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):
+All 19 suites (**4,186 / 4,186 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):
 
 | Benchmark | Insts | Cycles | Measured IPC | Max Retire | Max Issue |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -29,11 +29,13 @@ All 17 suites (**4,176 / 4,176 instructions**) matched QEMU zero-diff ([results.
 | `multiply` | 130 | 131 | **0.99** | 2 | 3 |
 | `thumb` | 101 | 126 | **0.80** | 2 | 3 |
 | `fill` | 194 | 388 | **0.50** | 1 | 2 |
-| `page` | 5 | 8 | **0.62** | 2 | 3 |
+| `page` | 5 | 7 | **0.71** | 1 | 3 |
+| `line` | 5 | 9 | **0.56** | 1 | 3 |
+| `slot4` | 5 | 8 | **0.62** | 2 | 3 |
 | `mixed` | 9 | 12 | **0.75** | 2 | 3 |
 | `switch` | 10 | 14 | **0.71** | 2 | 2 |
 | `c_arm` | 458 | 336 | **1.36** | 2 | 3 |
 | `c_thumb` | 458 | 457 | **1.00** | 2 | 3 |
 | `patch` | 8 | 19 | **0.42** | 1 | 2 |
 | `vfp` | 51 | 107 | **0.48** | 1 | 2 |
-| **17-Suite Total** | **4176** | **3077** | **1.36** | — | — |
+| **19-Suite Total** | **4186** | **3093** | **1.35** | — | — |

@@ -8,4 +8,4 @@
 
 TAGE 使用 4、12、36、96 位历史。预取端口每次接收 16 字节，向前查找四行，优先预测目标。仅向无副作用的指令存储器返回 `pf_ready`。
 
-[XSIM + QEMU](../../verification/legv7max/) · 4,176/4,176 · 2.00 IPC
+[XSIM + QEMU](../../verification/legv7max/) · 4,186/4,186 · 2.00 IPC

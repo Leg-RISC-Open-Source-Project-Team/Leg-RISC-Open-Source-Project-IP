@@ -14,7 +14,7 @@ Compact single-issue in-order **Legv7Max** core built from `radix_max0_perf_core
 
 ## Measured IPC & QEMU Lockstep (XSIM + QEMU Cortex-A9)
 
-All 17 suites (**4,176 / 4,176 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):
+All 19 suites (**4,186 / 4,186 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):
 
 | Benchmark | Insts | Cycles | Measured IPC | Max Retire | Max Issue |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -29,12 +29,14 @@ All 17 suites (**4,176 / 4,176 instructions**) matched QEMU zero-diff ([results.
 | `thumb` | 101 | 101 | **1.00** | 1 | 1 |
 | `fill` | 194 | 194 | **1.00** | 1 | 1 |
 | `page` | 5 | 5 | **1.00** | 1 | 1 |
+| `line` | 5 | 5 | **1.00** | 1 | 1 |
+| `slot4` | 5 | 5 | **1.00** | 1 | 1 |
 | `mixed` | 9 | 9 | **1.00** | 1 | 1 |
 | `switch` | 10 | 10 | **1.00** | 1 | 1 |
 | `c_arm` | 458 | 458 | **1.00** | 1 | 1 |
 | `c_thumb` | 458 | 458 | **1.00** | 1 | 1 |
 | `patch` | 8 | 8 | **1.00** | 1 | 1 |
 | `vfp` | 51 | 51 | **1.00** | 1 | 1 |
-| **17-Suite Total** | **4176** | **4176** | **1.00** | — | — |
+| **19-Suite Total** | **4186** | **4186** | **1.00** | — | — |
 
 [XC7Z020 OOC](../../../verification/legv7max/) · 38,210 LUT · 5,026 FF · WNS −158.639 ns @ 100 MHz

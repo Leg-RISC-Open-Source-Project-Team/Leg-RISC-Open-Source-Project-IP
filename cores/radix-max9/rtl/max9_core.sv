@@ -2307,7 +2307,8 @@ module max9_core
                         // One common RAT. Resolve youngest in-packet writes last.
                         // Stop at the first ineligible slot or page boundary.
                         if (ULTRA && !cpsr_t && !cp15_sctlr[12] && fetch_pc[11:0]<=12'hff0 &&
-                            simple_int(fe_uop0) && simple_int(fe_uop1)) begin
+                            simple_int(fe_uop0) && simple_int(fe_uop1) &&
+                            simple_int(extra_uop[0]) && simple_int(extra_uop[1])) begin
                             for (int j=0;j<2;j++) begin
                                 logic [RW-1:0] dest;
                                 rob_entry_t entry;

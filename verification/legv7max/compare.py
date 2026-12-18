@@ -83,6 +83,10 @@ def check(cases, selected=None):
                     raise AssertionError(trace+" never filled ROB")
                 if name=="page" and width==4 and metrics["quad_packets"]:
                     raise AssertionError("four-wide dispatch crossed a page")
+                if name=="line" and width==4 and not metrics["quad_packets"]:
+                    raise AssertionError("cross-line RAW/WAW packet never dispatched")
+                if name=="slot4" and metrics["max_dispatch"]!=2:
+                    raise AssertionError("fourth-slot branch must fall back to two")
                 if name=="ports" and width==4 and issue!=6:
                     raise AssertionError("Ultra six-way issue coverage missing")
             if width>=2 and name=="memory":

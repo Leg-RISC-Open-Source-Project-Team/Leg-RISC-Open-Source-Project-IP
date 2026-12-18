@@ -6,7 +6,7 @@
 
 ## Leg2026-23 · 2026-12-18
 
-Max9Performance 和 Max9Ultra 的 ROB 分别扩至 32 和 64 项。补充 [17 组锁步、异常回滚、分支与访存实测、Max0Plus 综合](verification/legv7max/)。同步 Max0Performance Cortex-A7 锁步数据，26 套全部通过。
+Max9Performance 和 Max9Ultra 的 ROB 分别扩至 32 和 64 项。补充 [19 组锁步、异常回滚、分支与访存实测、Max0Plus 综合](verification/legv7max/)。同步 Max0Performance Cortex-A7 锁步数据，26 套全部通过。
 
 ## Leg2026-20 · 2026-12-18
 

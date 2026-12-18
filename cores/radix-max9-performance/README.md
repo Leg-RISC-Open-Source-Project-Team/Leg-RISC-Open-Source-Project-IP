@@ -2,7 +2,7 @@
 
 [中](./docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) · [RTL](rtl/radix_max9_performance_core.sv)
 
-32 项 ROB，整数、分支与乘法／浮点分用 4 个深度为 6 的发射队列。访存按序从 ROB 队首发起。
+32 项 ROB，整数、分支与乘法／浮点分用 4 个深度为 6 的发射队列。默认队首访存，可启用 [4 项写缓冲与 2 项 MSHR](../../verification/legv7max/LSU.md)。
 
 双宽解码和退休。独立分支端口让整数运算与分支并行。
 

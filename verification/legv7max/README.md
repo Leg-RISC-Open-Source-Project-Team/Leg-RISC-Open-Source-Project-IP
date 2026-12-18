@@ -1,5 +1,7 @@
 # Legv7Max · XSIM + QEMU
 
+[乱序访存与接口](LSU.md) · [CoreMark 与 TAGE 实测](benchmark/)
+
 在 IP 仓库根目录运行。需要 Python 3.9+、Arm GNU Embedded、QEMU system-arm 和 Vivado Simulator。工具须在 PATH 内。
 
 ```bash

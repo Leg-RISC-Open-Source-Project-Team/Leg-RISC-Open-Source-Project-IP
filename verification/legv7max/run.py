@@ -32,15 +32,15 @@ def verilate(files, bench, core, defines=()):
             Path(path.name).write_text(normalized,encoding="utf-8")
             files[i]=path.name
     run(shutil.which("verilator-cli") or "verilator","--binary","--timing","-j","2","--unroll-count","1024",
-        "-DLEG_LSU_WAIT","-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
+        "-I"+str(root),"-DLEG_LSU_WAIT","-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
         "--Mdir","obj_"+core,"--top-module",bench,
         *("-D"+flag for flag in defines), *(["-DULTRA"] if core=="ultra" else []), *files)
 
-def compile_rtl(core):
+def compile_rtl(core, benchmark=False, lsu=False):
     big = core != "plus"
     cpu = "radix-max9" if big else "radix-max0-performance"
     shared = cpu if big else "radix-embedded3"
-    base = "../../../cores/"
+    base = (root.parents[1]/"cores").as_posix()+"/"
     files = [base+shared+"/rtl/legv7_"+n+".sv" for n in ("pkg","alu_shifter","a32_decoder","t32_decoder")]
     modules = ["legv7_vfp_unit","max9_core"] if big else [
         "radix_max0_perf_vfp","radix_max0_perf_dual_decoder","radix_max0_perf_core"]
@@ -51,11 +51,14 @@ def compile_rtl(core):
     files.append(base+top+"/rtl/"+top.replace("-","_")+"_core.sv")
     bench = "tb_performance" if big else "tb_plus"
     flags = ["-d","ULTRA"] if core=="ultra" else []
+    defines = ["LSU_TEST"] if lsu else (["BENCHMARK"] + (["BIG_CORE"] if big else [])) if benchmark else []
+    if benchmark and big and os.getenv("LEG_OOO")=="1":
+        defines.append("BENCH_OOO")
     if os.getenv("LEG_SIM")=="verilator":
-        verilate(files+["../"+bench+".sv"],bench,core)
+        verilate(files+[str(root/(bench+".sv"))],bench,core,defines)
         return
-    run("xvlog", "-sv", "-d","LEG_LSU_WAIT", *flags, *files, "../"+bench+".sv")
-    run("xelab", bench, "-s", core)
+    run("xvlog", "-sv","-i",str(root),*[arg for key in defines for arg in ("-d",key)], "-d","LEG_LSU_WAIT", *flags, *files, str(root/(bench+".sv")))
+    run("xelab", bench, "-s", core+("_bench" if benchmark else ""))
 
 # All cases start in ARM state. Terminate at a known address, never by prefix matching.
 cases = {

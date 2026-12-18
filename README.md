@@ -17,10 +17,11 @@
 ```bash
 git clone https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP.git
 cd Leg-RISC-Open-Source-Project-IP
-make sim      # Verilator / LegSCU
-make lockstep # XSIM + QEMU / Legv7Max
-python3 verification/legacy/smoke.py radix-max9
+make sim
+make lockstep
 ```
+
+`make sim` 只需开源 Verilator。 `make lockstep` 需要 Python 3、Vivado XSIM、QEMU 和 Arm GCC。
 
 [处理器启动测试](verification/legacy/) · [运行环境与逐指令结果](verification/legv7max/README.md)
 
@@ -37,11 +38,11 @@ python3 verification/legacy/smoke.py radix-max9
 | [**Radix-Embedded3**](./cores/radix-embedded3/) | Legv7Embedded | 3 级哈佛 + 硬件除法 + BASEPRI | Zynq-7020 单/四核实板通过（FreeRTOS） | [中](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | [**Radix-RT4**](./cores/radix-rt4/) | Legv7Realtime | 顺序双发 + TCM + 8 区 MPU + FIQ | Zynq-7020 实板通过（CoreMark 3.92） | [中](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | [**Radix-Max0**](./cores/radix-max0/) | Legv6Max | 1–4 核一致 SMP + MMU + VFP | Zynq-7020 实板通过（4 核 OS 2.96 IPC） | [中](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Radix-Max0Plus**](./cores/radix-max0-plus/) | Legv7Max | 单发射顺序执行，4 项 TLB | QEMU 4,186/4,186 · 峰值 1.00 IPC | [中](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Radix-Max0Performance**](./cores/radix-max0-performance/) | Legv7Max | 受限双译 + 部分双发 + MMU | 仿真通过（A7 锁步 100%，双核 1.84 IPC） | [中](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Radix-Max0Plus**](./cores/radix-max0-plus/) | Legv7Max | 单发射顺序执行，4 项 TLB | QEMU 4,186/4,186 · CRC32 ✓<br>双核 **1.54 IPC** · XC7Z020 **38,210 LUT** | [中](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Radix-Max0Performance**](./cores/radix-max0-performance/) | Legv7Max | 受限双译 + 部分双发 + MMU | QEMU A7 **26/26** · 100%<br>双核 1.84 IPC | [中](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | [**Radix-Max9**](./cores/radix-max9/) | Legv7Max | 乱序双发 + MMU + VFPv3 | Zynq-7020 实板通过（1.92 IPC，Linux VMM） | [中](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Radix-Max9Performance**](./cores/radix-max9-performance/) | Legv7Max | 双宽解码，32 项 ROB，独立分支端口 | QEMU 4,186/4,186 · 峰值 2.00 IPC | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Radix-Max9Ultra**](./cores/radix-max9-ultra/) | Legv7Max | A32 四宽解码，64 项 ROB，最多六发射 | QEMU 4,186/4,186 · 峰值 4.00 IPC | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Radix-Max9Performance**](./cores/radix-max9-performance/) | Legv7Max | A32 2 宽解码 · 实测 4 发射<br>2 宽退休 · 32 项 ROB | QEMU 4,186/4,186 · CRC32 ✓<br>异常 **11/11** · 峰值 **2.00 IPC** | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Radix-Max9Ultra**](./cores/radix-max9-ultra/) | Legv7Max | A32 4 宽解码 · 最多 6 发射<br>4 宽退休 · 64 项 ROB | QEMU 4,186/4,186 · CRC32 ✓<br>异常 **11/11** · 峰值 **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 ### 多核互联
 
@@ -52,6 +53,12 @@ python3 verification/legacy/smoke.py radix-max9
 
 ---
 
-新核成绩来自 RTL 仿真。峰值取独立整数加法窗口。
+三款新核均逐字节比对 260 KiB 内存，另记 CRC32。异常用例含满 ROB 中断与回滚。峰值取独立 ADD 窗口，双核 IPC 为两核合计，LUT 为单核综合值。
+
+[**CoreMark · 单轮 RTL 周期数**](verification/legv7max/benchmark/) · [TAGE](verification/legv7max/benchmark/tage.json)
+
+| Max0Plus | Max9Performance | Max9Ultra |
+| ---: | ---: | ---: |
+| 328,161 | 401,935 | 401,835 |
 
 [Changelog](CHANGELOG.md) · [Apache-2.0](LICENSE) · [Policy](PATENT_AND_TRADEMARK_POLICY.md)

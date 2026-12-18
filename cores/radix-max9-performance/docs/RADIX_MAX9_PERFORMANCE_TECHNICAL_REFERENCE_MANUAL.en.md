@@ -11,7 +11,9 @@ Lean 2-wide out-of-order **Legv7Max** performance core (`max9_core.sv` with `PER
 | Profile | `Legv7Max` (A32 + T16/T32 Thumb-2 + VFPv3-D16 + VMSAv7 MMU) |
 | Frontend & BPU | 2-wide decode · compact TAGE (128 base + 4×128 tagged, hist 4/12/36/96) · 8×16B prefetch |
 | OoO Backend | 32-entry ROB · 4 issue queues (2 INT, 1 BR, 1 MUL/VFP, depth 6 each) |
-| Peak Throughput | Up to 4-issue / 2-retire (`2.00 IPC` steady-state ADD window) |
+| Peak Throughput | Observed 4-issue / 2-retire (`2.00 IPC` steady-state ADD window) |
+
+[Optional 4-entry store buffer and out-of-order loads · 2 MSHR](../../../verification/legv7max/LSU.md) · `OOO_RAM=1`
 
 ## Measured IPC & QEMU Lockstep (XSIM + QEMU Cortex-A9)
 

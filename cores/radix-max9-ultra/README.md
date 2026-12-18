@@ -2,7 +2,7 @@
 
 [中](./docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) · [RTL](rtl/radix_max9_ultra_core.sv)
 
-64 项 ROB，整数、分支与乘法／浮点分用 4 个深度为 6 的发射队列。访存按序从 ROB 队首发起。
+64 项 ROB，整数、分支与乘法／浮点分用 4 个深度为 6 的发射队列。默认队首访存，可启用 [4 项写缓冲与 4 项 MSHR](../../verification/legv7max/LSU.md)。
 
 128 位取指。额外两槽只接收符合条件的无条件 A32 整数指令。Thumb、跨页或启用原指令缓存时走双宽路径。第四整数槽与分支共享发射资源。最多发射 6 条，最多退休 4 条。
 

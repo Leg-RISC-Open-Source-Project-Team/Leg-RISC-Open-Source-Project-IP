@@ -53,6 +53,36 @@ module radix_max0_perf_vfp
         return 32'h7FC0_0000;
     endfunction
 
+    // Leading-zero counters (priority encoders). Replace the former 26/23-iteration
+    // serial normalisation loops: one priority encode + one barrel shift per use.
+    function automatic logic [4:0] clz27(input logic [26:0] x);
+        logic [4:0] n;
+        logic       found;
+        n = 5'd27;
+        found = 1'b0;
+        for (int i = 26; i >= 0; i--) begin
+            if (!found && x[i]) begin
+                n     = 5'(26 - i);
+                found = 1'b1;
+            end
+        end
+        return n;
+    endfunction
+
+    function automatic logic [4:0] clz24(input logic [23:0] x);
+        logic [4:0] n;
+        logic       found;
+        n = 5'd24;
+        found = 1'b0;
+        for (int i = 23; i >= 0; i--) begin
+            if (!found && x[i]) begin
+                n     = 5'(23 - i);
+                found = 1'b1;
+            end
+        end
+        return n;
+    endfunction
+
     // Returns {exc[4:0], fp32[31:0]} where exc = {IXC, UFC, OFC, DZC, IOC}
     function automatic logic [36:0] fp32_pack_rne(
         input logic              sgn,
@@ -63,7 +93,7 @@ module radix_max0_perf_vfp
         logic [26:0]       m;
         logic              g, r, s, inexact, rnd_up, tiny, ofc, ufc, ixc;
         logic [24:0]       m_rnd;
-        int                sh;
+        int                sh, lzc, nsh;
 
         if (m27_in == 27'd0)
             return {5'd0, sgn, 31'd0};
@@ -71,11 +101,12 @@ module radix_max0_perf_vfp
         er = exp_in;
         m  = m27_in;
 
-        for (int k = 0; k < 26; k++) begin
-            if (!m[26] && er > 10'sd1) begin
-                m  = {m[25:0], 1'b0};
-                er = er - 10'sd1;
-            end
+        // Normalise: shift left by min(leading zeros, er-1) when er > 1 (identical to the old loop)
+        if (er > 10'sd1) begin
+            lzc = int'(clz27(m));
+            nsh = (lzc < (int'(er) - 1)) ? lzc : (int'(er) - 1);
+            m   = m << nsh;
+            er  = er - 10'(nsh);
         end
 
         tiny = (er <= 10'sd0) || (er == 10'sd1 && !m[26]);
@@ -134,6 +165,7 @@ module radix_max0_perf_vfp
         logic signed [9:0] exp_a, exp_b, er;
         logic [47:0]       prod;
         logic [26:0]       m27;
+        int                lz_ma, lz_mb;
 
         sa = a[31]; sb = b[31]; sr = sa ^ sb;
         ea = a[30:23]; eb = b[30:23];
@@ -152,9 +184,9 @@ module radix_max0_perf_vfp
         if (ea == 8'd0) begin
             ma    = {1'b0, a[22:0]};
             exp_a = 10'sd1;
-            for (int k = 0; k < 23; k++) begin
-                if (!ma[23]) begin ma = {ma[22:0], 1'b0}; exp_a = exp_a - 10'sd1; end
-            end
+            lz_ma = int'(clz24(ma));
+            ma  = ma << lz_ma;
+            exp_a = exp_a - 10'(lz_ma);
         end else begin
             ma    = {1'b1, a[22:0]};
             exp_a = $signed({2'b00, ea});
@@ -163,9 +195,9 @@ module radix_max0_perf_vfp
         if (eb == 8'd0) begin
             mb    = {1'b0, b[22:0]};
             exp_b = 10'sd1;
-            for (int k = 0; k < 23; k++) begin
-                if (!mb[23]) begin mb = {mb[22:0], 1'b0}; exp_b = exp_b - 10'sd1; end
-            end
+            lz_mb = int'(clz24(mb));
+            mb  = mb << lz_mb;
+            exp_b = exp_b - 10'(lz_mb);
         end else begin
             mb    = {1'b1, b[22:0]};
             exp_b = $signed({2'b00, eb});

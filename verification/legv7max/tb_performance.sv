@@ -23,6 +23,9 @@ module tb_performance;
     logic [127:0] pf_data;
     logic pf_req;
     logic [31:0] word2,word3;
+    logic rd_valid,rd_rsp_ready,rd_ready=0,rd_rsp_valid=0;
+    logic [1:0] rd_id,rd_rsp_id=0;
+    logic [31:0] rd_addr,rd_rsp_data=0;
     logic [31:0] ram     [0:65535];
     logic [31:0] vec_ram [0:1023];
 
@@ -31,10 +34,16 @@ module tb_performance;
 `else
     radix_max9_performance_core #(
 `endif
+`ifdef LSU_TEST
+.OOO_RAM(1),
+`elsif BENCH_OOO
+.OOO_RAM(1),
+`endif
 .PATENT_EPOCH(2026), .RESET_PC(32'h4000_0000)) dut (
 `ifdef ULTRA
         .ibus_rdata2(word2), .ibus_rdata3(word3),
 `endif
+        .rd_valid,.rd_ready,.rd_addr,.rd_id,.rd_rsp_valid,.rd_rsp_ready,.rd_rsp_id,.rd_rsp_data,
         .dbus_ready(1'b1), .snoop_valid(1'b0), .snoop_paddr(30'd0),
         .scu_inv_all(1'b0), .strex_ok(1'b1),
         .pf_req, .pf_addr, .pf_ready(pf_req && pf_addr[31:18]==14'h1000),
@@ -75,6 +84,11 @@ module tb_performance;
         end
     end
 
+`ifdef LSU_TEST
+    `include "lsu.svh"
+`elsif BENCHMARK
+    `include "benchmark/monitor.svh"
+`else
     int fd;
     string g_mhex, g_vhex, g_outf;
 
@@ -378,4 +392,5 @@ module tb_performance;
         exception_case(24,0);
         $finish;
     end
+`endif
 endmodule

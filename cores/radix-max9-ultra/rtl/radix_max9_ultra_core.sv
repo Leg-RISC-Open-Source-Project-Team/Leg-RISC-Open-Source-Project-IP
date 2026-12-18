@@ -6,7 +6,9 @@ module radix_max9_ultra_core
     parameter int PATENT_EPOCH = 2026,
     parameter logic [31:0] RESET_PC = 32'h0000_0000,
     parameter int CORE_ID = 0,
-    parameter bit SMP = 0
+    parameter bit SMP = 0,
+    parameter bit OOO_RAM = 0,
+    parameter logic [31:0] RAM_BASE = 32'h40000000
 )(
     input  logic        clk,
     input  logic        rst_n,
@@ -59,7 +61,16 @@ module radix_max9_ultra_core
     input logic pf_ready = 0,
     input logic [127:0] pf_data = 0,
     output logic [31:0] pf_fills, pf_uses,
-    output logic coherent_en
+    output logic coherent_en,
+    // Optional non-faulting 256 KiB RAM read port. Return each ID once.
+    output logic rd_valid,
+    output logic [1:0] rd_id,
+    output logic [31:0] rd_addr,
+    input logic rd_ready = 0,
+    input logic rd_rsp_valid = 0,
+    input logic [1:0] rd_rsp_id = 0,
+    input logic [31:0] rd_rsp_data = 0,
+    output logic rd_rsp_ready
 );
     localparam int ROB_ENTRIES = 64;
     max9_core #(
@@ -67,7 +78,7 @@ module radix_max9_ultra_core
         .PATENT_EPOCH(PATENT_EPOCH),
         .RESET_PC(RESET_PC),
         .CORE_ID(CORE_ID),
-        .SMP(SMP),
+        .SMP(SMP), .OOO_RAM(OOO_RAM), .RAM_BASE(RAM_BASE),
         .PERFORMANCE(1), .ULTRA(1)
     ) engine (.*);
 endmodule

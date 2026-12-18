@@ -17,10 +17,11 @@ Ten SystemVerilog processor cores and two interconnect IPs. System integration, 
 ```bash
 git clone https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-IP.git
 cd Leg-RISC-Open-Source-Project-IP
-make sim      # Verilator / LegSCU
-make lockstep # XSIM + QEMU / Legv7Max
-python3 verification/legacy/smoke.py radix-max9
+make sim
+make lockstep
 ```
+
+`make sim` uses open-source Verilator. `make lockstep` requires Python 3, Vivado XSIM, QEMU and Arm GCC.
 
 [Processor boot tests](verification/legacy/) · [Requirements and instruction traces](verification/legv7max/README.md)
 
@@ -37,11 +38,11 @@ python3 verification/legacy/smoke.py radix-max9
 | [**Radix-Embedded3**](./cores/radix-embedded3/) | Legv7Embedded | 3-stage Harvard + HW divide | Zynq-7020 1/4-core passed (FreeRTOS) | [ZH](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | [**Radix-RT4**](./cores/radix-rt4/) | Legv7Realtime | In-order dual-issue + TCM + FIQ | Zynq-7020 passed (CoreMark 3.92) | [ZH](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | [**Radix-Max0**](./cores/radix-max0/) | Legv6Max | 1–4 core coherent SMP + MMU + VFP | Zynq-7020 passed (4-core OS 2.96 IPC) | [ZH](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Radix-Max0Plus**](./cores/radix-max0-plus/) | Legv7Max | Single issue, 4-entry TLB | QEMU 4,186/4,186 · peak 1.00 IPC | [中](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Radix-Max0Performance**](./cores/radix-max0-performance/) | Legv7Max | Partial dual-issue + MMU + VFPv3 | Sim passed (A7 lockstep 100%, 2C 1.84 IPC) | [ZH](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Radix-Max0Plus**](./cores/radix-max0-plus/) | Legv7Max | Single issue, 4-entry TLB | QEMU 4,186/4,186 · CRC32 ✓<br>2 cores **1.54 IPC** · XC7Z020 **38,210 LUT** | [中](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Radix-Max0Performance**](./cores/radix-max0-performance/) | Legv7Max | Partial dual-issue + MMU + VFPv3 | QEMU A7 **26/26** · 100%<br>2 cores 1.84 IPC | [ZH](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | [**Radix-Max9**](./cores/radix-max9/) | Legv7Max | Out-of-order dual-issue + MMU | Zynq-7020 passed (1.92 IPC, Linux VMM) | [ZH](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Radix-Max9Performance**](./cores/radix-max9-performance/) | Legv7Max | 2-wide decode, 32-entry ROB, dedicated branch port | QEMU 4,186/4,186 · peak 2.00 IPC | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Radix-Max9Ultra**](./cores/radix-max9-ultra/) | Legv7Max | 4-wide A32 decode, 64-entry ROB, up to 6 issues | QEMU 4,186/4,186 · peak 4.00 IPC | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Radix-Max9Performance**](./cores/radix-max9-performance/) | Legv7Max | A32 2-wide decode · 4 issued in tests<br>2-wide retirement · 32-entry ROB | QEMU 4,186/4,186 · CRC32 ✓<br>Traps **11/11** · Peak **2.00 IPC** | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Radix-Max9Ultra**](./cores/radix-max9-ultra/) | Legv7Max | A32 4-wide decode · up to 6 issue<br>4-wide retirement · 64-entry ROB | QEMU 4,186/4,186 · CRC32 ✓<br>Traps **11/11** · Peak **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 ### Multi-Core Interconnects
 
@@ -52,6 +53,12 @@ python3 verification/legacy/smoke.py radix-max9
 
 ---
 
-New core results use RTL simulation. Peak IPC uses independent integer additions.
+All three new cores compare 260 KiB byte by byte and record CRC32. Trap tests include IRQ at full ROB and rollback. Peak IPC uses independent ADDs. Dual-core IPC is aggregate. LUTs are for one synthesized core.
+
+[**CoreMark · RTL cycles per iteration**](verification/legv7max/benchmark/) · [TAGE](verification/legv7max/benchmark/tage.json)
+
+| Max0Plus | Max9Performance | Max9Ultra |
+| ---: | ---: | ---: |
+| 328,161 | 401,935 | 401,835 |
 
 [Changelog](CHANGELOG.md) · [Apache-2.0](LICENSE) · [Policy](PATENT_AND_TRADEMARK_POLICY.md)

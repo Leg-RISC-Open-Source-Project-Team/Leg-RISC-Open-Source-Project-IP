@@ -13,6 +13,8 @@
 | BPU & Prefetch | Compact TAGE (hist 4/12/36/96) · 8×16B target-priority prefetch buffer |
 | OoO Backend | 64-entry ROB · 4 depth-6 issue queues · **up to 6-issue / 4-retire** (`4.00 IPC` peak) |
 
+[Optional 4-entry store buffer and out-of-order loads · 4 MSHR](../../../verification/legv7max/LSU.md) · `OOO_RAM=1`
+
 ## Measured IPC & QEMU Lockstep (XSIM + QEMU Cortex-A9)
 
 All 19 suites (**4,186 / 4,186 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):

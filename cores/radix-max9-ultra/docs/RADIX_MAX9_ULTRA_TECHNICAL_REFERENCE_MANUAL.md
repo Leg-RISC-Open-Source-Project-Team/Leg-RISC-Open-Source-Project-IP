@@ -13,6 +13,8 @@
 | 预测与预取 | 紧凑 TAGE（4/12/36/96 位历史）· 8 × 16B 预测目标优先预取缓冲 |
 | 乱序后端 | 64 项 ROB · 4 组深度 6 发射队列 · **最高同拍 6 发射 / 4 宽退休**（独立加法峰值 `4.00 IPC`） |
 
+[可选 4 项写缓冲与乱序读 · 4 MSHR](../../../verification/legv7max/LSU.md) · `OOO_RAM=1`
+
 ## 实测 IPC 与 QEMU 锁步（Vivado XSIM + QEMU Cortex-A9）
 
 全部 19 组、**4,186 / 4,186 条指令**逐条比对零差异通过（完整数据见 [results.json](../../../verification/legv7max/results.json)）：

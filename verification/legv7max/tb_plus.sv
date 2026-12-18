@@ -100,6 +100,9 @@ module tb_plus;
         end
     end
 
+`ifdef BENCHMARK
+    `include "benchmark/monitor.svh"
+`else
     int fd, stat_fd;
     string g_name, g_mhex, g_vhex, g_outf;
 
@@ -262,4 +265,5 @@ module tb_plus;
         $finish;
     end
 
+`endif
 endmodule

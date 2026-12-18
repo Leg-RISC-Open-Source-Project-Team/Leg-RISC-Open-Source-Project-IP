@@ -27,7 +27,9 @@ module max9_core
     parameter bit SMP = 0,
     parameter bit PERFORMANCE = 0,
     parameter bit ULTRA = 0,
-    parameter int ROB_ENTRIES = ULTRA ? 64 : (PERFORMANCE ? 32 : 8)
+    parameter int ROB_ENTRIES = ULTRA ? 64 : (PERFORMANCE ? 32 : 8),
+    parameter bit OOO_RAM = 0,
+    parameter logic [31:0] RAM_BASE = 32'h40000000
 )(
     input  logic        clk,
     input  logic        rst_n,
@@ -82,7 +84,16 @@ module max9_core
     output logic [31:0] pf_fills, pf_uses,
     output logic coherent_en,
     input logic [31:0] ibus_rdata2 = 0,
-    input logic [31:0] ibus_rdata3 = 0
+    input logic [31:0] ibus_rdata3 = 0,
+    // Optional non-faulting 256 KiB RAM read port. Return each ID once.
+    output logic rd_valid,
+    output logic [1:0] rd_id,
+    output logic [31:0] rd_addr,
+    input logic rd_ready = 0,
+    input logic rd_rsp_valid = 0,
+    input logic [1:0] rd_rsp_id = 0,
+    input logic [31:0] rd_rsp_data = 0,
+    output logic rd_rsp_ready
 );
 
     // =========================================================================
@@ -977,6 +988,15 @@ module max9_core
         return cnt;
     endfunction
 
+    // These operations update registers outside the single-result bypass.
+    // A younger consumer must wait until architectural writeback.
+    function automatic logic blocks_rename(input leg_uop_t u);
+        // A failed predicate produces no data on the bypass bus.
+        return u.branch_link || (u.cond < 4'he && (u.rd_write || u.set_flags)) ||
+               (u.uclass inside {UOP_MULL, UOP_MULTI_MEM}) ||
+               (u.mem_wb && (u.uclass inside {UOP_LOAD, UOP_STORE}));
+    endfunction
+
     function automatic logic is_serializing(input leg_uop_t u);
         return u.illegal || u.quarantined ||
                (u.uclass inside {UOP_MULTI_MEM, UOP_TBB, UOP_CP15, UOP_SYS_PSR, UOP_SVC_SMC, UOP_IT, UOP_BARRIER}) ||
@@ -1038,6 +1058,136 @@ module max9_core
         rob[rob_head].rm_rdy && rob[rob_head].ra_rdy && rob[rob_head].flg_rdy &&
         (rob[rob_head].uop.uclass inside {UOP_LOAD,UOP_STORE});
 `endif
+    // Speculative stores never leave the core before reaching the ROB head.
+    // A read ID remains reserved across redirects until the response drains.
+    localparam int NM = ULTRA ? 4 : 2;
+    typedef struct packed {
+        logic valid;
+        logic [RW-1:0] tag;
+        logic [31:0] addr, data;
+        logic [3:0] mask;
+    } store_t;
+    typedef struct packed {
+        logic valid, sent, killed;
+        logic [RW-1:0] tag;
+        logic [31:0] addr, data;
+        logic [3:0] mask;
+    } miss_t;
+    store_t sb[0:3];
+    miss_t misses[0:NM-1];
+    logic sb_push, sb_pop, ld_alloc, ld_forward, ld_complete;
+    logic [1:0] sb_slot, sb_head_slot, free_id;
+    logic [RW-1:0] ls_tag, return_tag;
+    logic [31:0] ls_addr, forward_data;
+    logic ls_owns_head;
+    wire ls_enabled = PERFORMANCE && OOO_RAM && !SMP && !cp15_sctlr[0] &&
+                      !cp15_sctlr[2] && !cpsr_t && mem_state==MEM_IDLE;
+    logic [3:0] forward_mask, store_mask;
+    logic [31:0] merged_data, return_addr;
+    function automatic logic [3:0] lanes(input logic [1:0] size, offset);
+        case(size)
+            0: return 4'b0001 << offset;
+            1: return 4'b0011 << offset;
+            default: return 4'b1111;
+        endcase
+    endfunction
+    function automatic logic [31:0] extract_load(input leg_uop_t u,
+            input logic [31:0] word_in, input logic [1:0] offset);
+        logic [31:0] v;
+        v=word_in >> (offset*8);
+        case(u.mem_size)
+            0: return {{24{u.mem_signed && v[7]}},v[7:0]};
+            1: return {{16{u.mem_signed && v[15]}},v[15:0]};
+            default: return v;
+        endcase
+    endfunction
+    always_comb begin : select_mem
+        logic stop, have_sb, have_id;
+        logic [RW-1:0] age[4];
+        logic [3:0] occupied;
+        stop = !ls_enabled;
+        have_sb=0; have_id=0; forward_mask=0; store_mask=0;
+        for(int b=0;b<4;b++) age[b]=0;
+        merged_data=rd_rsp_data; return_addr=0;
+        sb_push=0; sb_pop=0; ld_alloc=0; ld_forward=0; ls_owns_head=0;
+        sb_slot=0; sb_head_slot=0; free_id=0; ls_tag=0; ls_addr=0; forward_data=0;
+        rd_valid=0; rd_id=0; rd_addr=0;
+        rd_rsp_ready=rst_n && PERFORMANCE && OOO_RAM && !SMP;
+        ld_complete=0; return_tag=0;
+        for(int m=0;m<NM;m++) begin
+            if(!misses[m].valid) begin have_id=1; free_id=2'(m); end
+            if(misses[m].valid && !misses[m].sent) begin
+                rd_valid=rst_n; rd_id=2'(m); rd_addr={misses[m].addr[31:2],2'b0};
+            end
+            if(rd_rsp_ready && rd_rsp_valid && rd_rsp_id==2'(m) &&
+               misses[m].valid && misses[m].sent && !misses[m].killed) begin
+                ld_complete=1; return_tag=misses[m].tag;
+                return_addr=misses[m].addr;
+                for(int b=0;b<4;b++) if(misses[m].mask[b])
+                    merged_data[8*b+:8]=misses[m].data[8*b+:8];
+            end
+        end
+        // Keep a stalled request stable. Only one unsent request at a time.
+        if(rd_valid && !rd_ready) have_id=0;
+        for(int s=0;s<4;s++) begin
+            occupied[s]=sb[s].valid;
+            if(!sb[s].valid) begin have_sb=1; sb_slot=2'(s); end
+        end
+        for(int i=0;i<DEPTH;i++) begin
+            logic [RW-1:0] t;
+            logic [31:0] addr;
+            logic match_sb, eligible;
+            logic [1:0] slot;
+            leg_uop_t u;
+            t=rob_head+RW'(i);
+            u=rob[t].uop;
+            addr=u.mem_add ? rob[t].rn_val+u.imm32 : rob[t].rn_val-u.imm32;
+            eligible=rob[t].rn_rdy && rob[t].rm_rdy && rob[t].flg_rdy &&
+                u.cond==4'he && u.mem_pre && !u.mem_wb && !u.mem_excl &&
+                u.use_imm && u.rd!=15 &&
+                (u.mem_size==0 || (u.mem_size==1 && !addr[0]) ||
+                 (u.mem_size==2 && addr[1:0]==0)) &&
+                addr[31:18]==RAM_BASE[31:18];
+            match_sb=0; slot=0;
+            for(int s=0;s<4;s++) if(occupied[s] && sb[s].tag==t) begin
+                match_sb=1; slot=2'(s);
+            end
+            // A completed fence or device access can still be waiting for retirement.
+            if(i<int'(rob_count) && rob[t].busy &&
+               (is_serializing(u) || u.uclass==UOP_VFP ||
+                ((u.uclass inside {UOP_LOAD,UOP_STORE}) && !eligible))) stop=1;
+            if(!stop && i<int'(rob_count) && rob[t].busy && !rob[t].ready) begin
+                if(u.uclass==UOP_STORE) begin
+                    if(!eligible || !rob[t].ra_rdy) stop=1;
+                    else if(!match_sb) begin
+                        store_mask=lanes(u.mem_size,addr[1:0]); sb_push=have_sb; ls_tag=t; ls_addr=addr; stop=1;
+                        ls_owns_head=(i==0 && have_sb);
+                    end else if(i==0) begin
+                        sb_head_slot=slot; sb_pop=!ld_complete; stop=1;
+                    end
+                end else if(u.uclass==UOP_LOAD && !rob[t].issued) begin
+                    if(!eligible || !rob[t].ra_rdy) stop=1;
+                    else begin
+                        // Each byte independently selects the youngest older producer.
+                        for(int j=0;j<4;j++) if(occupied[j] && sb[j].addr[31:2]==addr[31:2] &&
+                            (sb[j].tag-rob_head)<RW'(i)) begin
+                            for(int b=0;b<4;b++) if(sb[j].mask[b] &&
+                                (!forward_mask[b] || (sb[j].tag-rob_head)>age[b])) begin
+                                age[b]=sb[j].tag-rob_head;
+                                forward_mask[b]=1;
+                                forward_data[8*b+:8]=sb[j].data[8*((b+4-int'(sb[j].addr[1:0]))%4)+:8];
+                            end
+                        end
+                        ls_tag=t; ls_addr=addr;
+                        if((forward_mask & lanes(u.mem_size,addr[1:0]))==lanes(u.mem_size,addr[1:0]))
+                            ld_forward=!ld_complete;
+                        else ld_alloc=have_id;
+                        ls_owns_head=(i==0); stop=1;
+                    end
+                end
+            end
+        end
+    end
     wire hold_store = SMP && dbus_req && dbus_we && !dbus_ready;
     assign coherent_en = SMP && cp15_sctlr[2];
     assign excl_word = d_tlb_pa[31:2];
@@ -1082,6 +1232,8 @@ module max9_core
             end
             for (int i = 0; i < 32; i++) bp_pht[i] <= 2'b10;
             bp_ghr         <= 5'd0;
+            for(int m=0;m<NM;m++) misses[m] <= '0;
+            for(int s=0;s<4;s++) sb[s] <= '0;
             lsu_fault_dfsr <= 32'd0;
             lsu_fault_dfar <= 32'd0;
             tlb_repl_ptr <= 3'd0;
@@ -1183,7 +1335,7 @@ module max9_core
 
             // -----------------------------------------------------------------
             // Count actual scheduler selections, including speculative work.
-            issued_width <= pipeline_flushed ? 0 :
+            issued_width <= pipeline_flushed ? 0 : 3'(ld_alloc || ld_forward || sb_push) +
                 3'(fast0_valid) + 3'(fast1_valid) + 3'(slow_sel_valid) + 3'(branch_valid) + 3'(narrow_v[0]) + 3'(narrow_v[1]);
             for (int j=0; j<2; j++) begin
                 if (ULTRA && !pipeline_flushed && narrow_v[j]) begin
@@ -1409,11 +1561,13 @@ module max9_core
                             end else if (hu.uclass == UOP_LOAD || hu.uclass == UOP_STORE ||
                                         (hu.uclass == UOP_VFP && (hu.vfp_op inside {VFP_LDR_32, VFP_STR_32}))) begin
 `ifdef LEG_LSU_WAIT
-                                if (sim_wait) begin
+                                if (sim_wait && !sb_pop) begin
                                     // Hold only the head access until the model accepts it.
                                 end else
 `endif
-                                if (!d_tlb_hit) begin
+                                if (ls_owns_head || ld_complete) begin
+                                    // Shared CDB3 gives priority to returning reads.
+                                end else if (!d_tlb_hit) begin
                                     ptw_for_ifetch <= 1'b0;
                                     ptw_va         <= head_ls_va;
                                     dbus_req       <= 1'b1;
@@ -1436,7 +1590,7 @@ module max9_core
 
                                     if (head_is_store) begin
                                         logic [31:0] wval;
-                                        wval = rob[rob_head].ra_val;
+                                        wval = sb_pop ? sb[sb_head_slot].data : rob[rob_head].ra_val;
                                         if (hu.mem_wb && hu.uclass != UOP_VFP)
                                             write_arch_gpr(hu.rn, cpsr_mode, head_ls_wb);
                                         if (hu.mem_excl) begin
@@ -1654,6 +1808,16 @@ module max9_core
             // -----------------------------------------------------------------
             // Stage E: 4-Bus Common Data Bus (CDB0..CDB3) Snooping Across ROB
             // -----------------------------------------------------------------
+            if (!pipeline_flushed && (ld_complete || ld_forward)) begin
+                cdb3_v=1;
+                cdb3_tag=ld_complete ? return_tag : ls_tag;
+                cdb3_val=extract_load(rob[cdb3_tag].uop,ld_complete ? merged_data : forward_data,
+                                     ld_complete ? return_addr[1:0] : ls_addr[1:0]);
+                rob[cdb3_tag].issued <= 1;
+                rob[cdb3_tag].ready <= 1;
+                rob[cdb3_tag].cond_pass <= 1;
+                rob[cdb3_tag].res_lo <= cdb3_val;
+            end
             if (!pipeline_flushed) begin
                 for (int i = 0; i < DEPTH; i++) begin
                     if (rob[i].busy) begin
@@ -2033,8 +2197,9 @@ module max9_core
                 tail0     = rob_tail;
                 tail1     = rob_tail + 3'd1;
                 ser0_ok   = !is_serializing(fe_uop0) && !it_is_active(cpsr_it);
-                can_disp0 = admit[0] && (int'(rob_count) < DEPTH) && (ser0_ok || (rob_count == 4'd0 && num_retired == 2'd0));
-                can_disp1 = admit[1] && can_disp0 && ser0_ok && (int'(rob_count) <= DEPTH-2) &&
+                can_disp0 = (rob_count==0 || !blocks_rename(rob[rob_tail-RW'(1)].uop)) &&
+                            admit[0] && (int'(rob_count) < DEPTH) && (ser0_ok || (rob_count == 4'd0 && num_retired == 2'd0));
+                can_disp1 = admit[1] && can_disp0 && ser0_ok && !blocks_rename(fe_uop0) && (int'(rob_count) <= DEPTH-2) &&
                             slot1_fetch_valid && !is_serializing(fe_uop1) &&
                             !bp_pred_taken0 && (fe_uop0.uclass != UOP_BX);
 
@@ -2390,6 +2555,24 @@ module max9_core
             if (ULTRA && num_dispatched!=0) begin
                 perf_dispatch_packets<=perf_dispatch_packets+1;
                 if(num_dispatched==4) perf_quad_packets<=perf_quad_packets+1;
+            end
+            if (OOO_RAM && PERFORMANCE && !SMP) begin
+                if(rd_valid && rd_ready) misses[rd_id].sent <= 1;
+                for(int m=0;m<NM;m++) begin
+                    if(rd_rsp_valid && rd_rsp_ready && rd_rsp_id==2'(m) && misses[m].sent)
+                        misses[m].valid <= 0;
+                    if(pipeline_flushed) misses[m].killed <= 1;
+                end
+                if(pipeline_flushed) begin
+                    for(int s=0;s<4;s++) sb[s].valid <= 0;
+                end else begin
+                    if(sb_push) sb[sb_slot] <= {1'b1,ls_tag,ls_addr,rob[ls_tag].ra_val,store_mask};
+                    if(sb_pop) sb[sb_head_slot].valid <= 0;
+                    if(ld_alloc) begin
+                        misses[free_id] <= {3'b100,ls_tag,ls_addr,forward_data,forward_mask};
+                        rob[ls_tag].issued <= 1;
+                    end
+                end
             end
             dispatched_width <= num_dispatched;
             // Update ROB Pointers & Occupancy

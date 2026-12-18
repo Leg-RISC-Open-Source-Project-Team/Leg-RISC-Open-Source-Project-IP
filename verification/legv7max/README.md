@@ -59,3 +59,9 @@ Vivado 2026.1，`xc7z020clg400-2`，独立核 OOC。下表为综合后估算，1
 在空构建目录中运行 `vivado -mode batch -source /path/to/synth.tcl -tclargs plus`。基线用 `baseline`，大核可指定 `performance` 或 `ultra` 并追加器件型号。Plus 的综合目录可继续运行 [route_plus.tcl](route_plus.tcl)。
 
 Max0Performance 的历史 Cortex-A7 锁步结果单独见 [26 套明细](cortex_a7.json)，不计入上表三款核的 Cortex-A9 指令数。
+
+## Max0Plus 双核仿真
+
+克隆 [SoC](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/tree/9dcb3acbadab21dad57a11502d2ad95bb55d0920/socs/radix-max0-performance) 后运行 `python verification/legv7max/plus_smp.py /path/to/SoC`。脚本只在构建目录内将原集群的核替换为 Max0Plus，保留原固件和判定条件。
+
+XSIM 实测签名 `0xA702CAFE`，LDREX/STREX 600/600，4 KiB COW 触发 1 次，监听 6 次，页表遍历 16 次。两核分别执行 9,354 和 5,252 条指令，合计 9,490 拍，集群 IPC 1.539。两核双发射数均为零。

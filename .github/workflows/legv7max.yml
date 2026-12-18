@@ -30,3 +30,21 @@ jobs:
             verification/legv7max/build/results.json
             verification/legv7max/build/stress.json
             verification/legv7max/build/${{ matrix.core }}.log
+
+  plus-smp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC
+          ref: 9dcb3acbadab21dad57a11502d2ad95bb55d0920
+          path: soc
+          sparse-checkout: socs/radix-max0-performance
+          persist-credentials: false
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install verilator==5.54.0
+          source .venv/bin/activate
+          LEG_SIM=verilator python3 verification/legv7max/plus_smp.py soc

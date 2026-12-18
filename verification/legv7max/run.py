@@ -14,13 +14,27 @@ import qemu_rsp
 root = Path(__file__).resolve().parent
 build = root / "build"
 build.mkdir(exist_ok=True)
-os.chdir(build)
 
 def run(exe, *args):
     program = shutil.which(exe)
     if not program:
         raise SystemExit("Missing from PATH: " + exe)
     subprocess.run([program, *args], check=True)
+
+def verilate(files, bench, core):
+    # Ubuntu 24.04 Verilator rejects input defaults. Every such port is
+    # driven explicitly. Strip only those initializers in build copies.
+    for i,source in enumerate(files):
+        path=Path(source)
+        body=path.read_text(encoding="utf-8")
+        normalized=re.sub(r"(?m)^([ \t]*input\s+logic[^,\n=()]*)=\s*[\w']+(?=,|$)",r"\1",body)
+        if normalized!=body:
+            Path(path.name).write_text(normalized,encoding="utf-8")
+            files[i]=path.name
+    run(shutil.which("verilator-cli") or "verilator","--binary","--timing","-j","2","--unroll-count","1024",
+        "-DLEG_LSU_WAIT","-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
+        "--Mdir","obj_"+core,"--top-module",bench,
+        *(["-DULTRA"] if core=="ultra" else []),*files)
 
 def compile_rtl(core):
     big = core != "plus"
@@ -38,19 +52,7 @@ def compile_rtl(core):
     bench = "tb_performance" if big else "tb_plus"
     flags = ["-d","ULTRA"] if core=="ultra" else []
     if os.getenv("LEG_SIM")=="verilator":
-        # Ubuntu 24.04 Verilator rejects input defaults. Every such port is
-        # driven explicitly. Strip only those initializers in build copies.
-        for i,source in enumerate(files):
-            path=Path(source)
-            body=path.read_text(encoding="utf-8")
-            normalized=re.sub(r"(?m)^([ \t]*input\s+logic[^,\n=()]*)=\s*[\w']+(?=,|$)",r"\1",body)
-            if normalized!=body:
-                Path(path.name).write_text(normalized,encoding="utf-8")
-                files[i]=path.name
-        run(shutil.which("verilator-cli") or "verilator","--binary","--timing","-j","2","--unroll-count","1024",
-            "-DLEG_LSU_WAIT","-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
-            "--Mdir","obj_"+core,"--top-module",bench,
-            *(["-DULTRA"] if core=="ultra" else []),*files,"../"+bench+".sv")
+        verilate(files+["../"+bench+".sv"],bench,core)
         return
     run("xvlog", "-sv", "-d","LEG_LSU_WAIT", *flags, *files, "../"+bench+".sv")
     run("xelab", bench, "-s", core)
@@ -134,6 +136,7 @@ def simulate(core):
     shutil.copyfile("xsim.log",core+".log")
 
 if __name__=="__main__":
+    os.chdir(build)
     for stage in sys.argv[1:] or ["golden","performance","plus","ultra","check"]:
         if stage=="golden":
             golden()

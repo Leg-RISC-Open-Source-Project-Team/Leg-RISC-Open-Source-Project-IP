@@ -9,7 +9,7 @@ Profiles
   max9 : -machine none -cpu cortex-a9 -m 1100M  + loader(elf)     (+ VFP enabled via CPACR/FPEXC trampoline)
 
 Record per step (JSON line):
-  {"step", "exec_pc", "r":[16], "psr", ["msp","psp","primask","control"] | ["s":[16], "fpscr"]}
+  {"step", "exec_pc", "r":[16], "psr", ["msp","psp","primask","control"] | ["s":[32], "fpscr"]}
 """
 import json
 import os

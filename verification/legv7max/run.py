@@ -38,6 +38,15 @@ def compile_rtl(core):
     bench = "tb_performance" if big else "tb_plus"
     flags = ["-d","ULTRA"] if core=="ultra" else []
     if os.getenv("LEG_SIM")=="verilator":
+        # Ubuntu 24.04 Verilator rejects input defaults. Every such port is
+        # driven explicitly. Strip only those initializers in build copies.
+        for i,source in enumerate(files):
+            path=Path(source)
+            body=path.read_text(encoding="utf-8")
+            normalized=re.sub(r"(?m)^([ \t]*input\s+logic[^,\n=()]*)=\s*[\w']+(?=,|$)",r"\1",body)
+            if normalized!=body:
+                Path(path.name).write_text(normalized,encoding="utf-8")
+                files[i]=path.name
         run("verilator","--binary","--timing","-j","2","--unroll-count","1024",
             "-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
             "--Mdir","obj_"+core,"--top-module",bench,

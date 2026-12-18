@@ -35,6 +35,8 @@ module tb_performance;
 `ifdef ULTRA
         .ibus_rdata2(word2), .ibus_rdata3(word3),
 `endif
+        .dbus_ready(1'b1), .snoop_valid(1'b0), .snoop_paddr(30'd0),
+        .scu_inv_all(1'b0), .strex_ok(1'b1),
         .pf_req, .pf_addr, .pf_ready(pf_req && pf_addr[31:18]==14'h1000),
         .pf_data, .pf_fills, .pf_uses,
         .clk(clk), .rst_n(rst_n), .ibus_paddr(ibus_paddr), .ibus_rdata0(ibus_rdata0), .ibus_rdata1(ibus_rdata1),
@@ -234,8 +236,6 @@ module tb_performance;
         for(int k=0;k<1024;k++) $fwrite(fd,"%08x\n",vec_ram[k]);
         for(int k=0;k<65536;k++) $fwrite(fd,"%08x\n",ram[k]);
         $fclose(fd);
-        $display("[RTL-PERF] %s : %0d steps, %0d dual-retire, %0d OoO, %0d PTW, %0d cycles", g_outf, step,
-                 dut.engine.perf_dual_retires, dut.engine.perf_ooo_execs, dut.engine.perf_tlb_walks, dut.engine.perf_cycles);
     endtask
 
     // Direct the architectural state at reset, then execute real A32 words.

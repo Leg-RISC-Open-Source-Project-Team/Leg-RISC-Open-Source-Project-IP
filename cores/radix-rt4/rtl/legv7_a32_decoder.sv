@@ -37,8 +37,8 @@ module legv7_a32_decoder
 
         // 1. Unconditional Opcode Space (cond == 4'hF)
         if (cond == 4'hF) begin
-            if (instr == 32'hF57FF01F || instr == 32'hF57FF04F ||
-                instr == 32'hF57FF05F || instr == 32'hF57FF06F) begin
+            if (instr == 32'hF57FF01F || instr[31:4] == 28'hF57FF04 ||
+                instr[31:4] == 28'hF57FF05 || instr[31:4] == 28'hF57FF06) begin
                 uop.uclass = UOP_BARRIER;
                 uop.sub_op = instr[7:4]; // 1=CLREX, 4=DSB, 5=DMB, 6=ISB
             end else if ((instr & 32'hFF100000) == 32'hF1000000) begin
@@ -200,9 +200,21 @@ module legv7_a32_decoder
                     uop.rd       = instr[15:12];
                     uop.rm       = instr[3:0];
                     uop.rd_write = 1'b1;
-                end else if ((instr & 32'h0FBF0FF0) == 32'h06AF0070) begin
+                end else if ((instr & 32'h0fff0ff0)==32'h06bf0fb0 ||
+                             (instr & 32'h0fff0ff0)==32'h06ff0f30 ||
+                             (instr & 32'h0fff0ff0)==32'h06ff0fb0) begin
                     uop.uclass   = UOP_MISC;
-                    uop.sub_op   = instr[22] ? MISC_UXTB : MISC_SXTB;
+                    uop.sub_op   = !instr[22] ? MISC_REV16 : (instr[7] ? MISC_REVSH : MISC_RBIT);
+                    uop.rd       = instr[15:12];
+                    uop.rm       = instr[3:0];
+                    uop.rd_write = 1;
+                    uop.illegal  = uop.rd==15 || uop.rm==15;
+                end else if ((instr & 32'h0FAF03F0) == 32'h06AF0070) begin
+                    uop.uclass   = UOP_MISC;
+                    uop.sub_op   = instr[20] ? (instr[22] ? MISC_UXTH : MISC_SXTH) :
+                                               (instr[22] ? MISC_UXTB : MISC_SXTB);
+                    uop.sh_amt   = {instr[11:10], 3'b000};
+                    uop.illegal  = instr[15:12]==15 || instr[3:0]==15;
                     uop.rd       = instr[15:12];
                     uop.rm       = instr[3:0];
                     uop.rd_write = 1'b1;
@@ -234,7 +246,16 @@ module legv7_a32_decoder
         else if (instr[27:26] == 2'b00) begin
             if (!instr[25] && instr[7] && instr[4]) begin
                 // Multiply / Synchronization / Extra Load-Store
-                if (instr[24:22] == 3'b000 && instr[6:5] == 2'b00) begin
+                if ((instr & 32'h0ff000f0)==32'h00600090) begin
+                    uop.uclass = UOP_MUL;
+                    uop.sub_op = 2;
+                    uop.rd = instr[19:16];
+                    uop.ra = instr[15:12];
+                    uop.rm = instr[11:8];
+                    uop.rn = instr[3:0];
+                    uop.rd_write = 1;
+                    uop.illegal = uop.rd==15 || uop.ra==15 || uop.rm==15 || uop.rn==15;
+                end else if (instr[24:22] == 3'b000 && instr[6:5] == 2'b00) begin
                     // MUL / MLA
                     uop.uclass    = UOP_MUL;
                     uop.sub_op    = {3'd0, instr[21]};
@@ -258,7 +279,13 @@ module legv7_a32_decoder
                     // LDREX / STREX
                     uop.uclass   = instr[20] ? UOP_LOAD : UOP_STORE;
                     uop.mem_excl = 1'b1;
-                    uop.mem_size = 2'b10;
+                    uop.illegal = instr[22:21]==2'b01 || instr[11:8]!=15 ||
+                                  (instr[20] && instr[3:0]!=15);
+                    case (instr[22:21])
+                        2: uop.mem_size=0;
+                        3: uop.mem_size=1;
+                        default: uop.mem_size=2;
+                    endcase
                     uop.rn       = instr[19:16];
                     uop.use_imm  = 1'b1;
                     uop.imm32    = 32'd0;

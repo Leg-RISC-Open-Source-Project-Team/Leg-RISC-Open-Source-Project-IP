@@ -119,6 +119,7 @@ module radix_max0_perf_core
     logic [31:0] vfp_fpexc;
 
     logic        excl_armed;
+    logic [3:0] excl_access;
     logic [31:2] excl_addr_local;
     logic        event_reg;
 
@@ -626,7 +627,14 @@ module radix_max0_perf_core
 
     // Single Shared VFPv3-D16 Pipe (Slot 0 OR Slot 1, never both!)
     logic        s0_is_vfp, s1_is_vfp, vfp_sel_s1;
-    leg_uop_t    vfp_uop_mux;
+    leg_uop_t    vfp_uop_mux, vfp_exec;
+    logic [31:0] fp_d, fp_n, fp_m;
+    logic fp_captured;
+    // Compact core cuts the instruction-fetch to FP arithmetic path.
+    wire fp_capture = COMPACT && ENABLE_VFP && s0_is_vfp && cond0_pass && !fp_captured &&
+        ((uop0.vfp_op inside {VFP_ADD_F32,VFP_SUB_F32,VFP_MUL_F32,VFP_MLA_F32,
+                              VFP_MLS_F32,VFP_CMP_F32,VFP_CMPZ_F32,VFP_MOV_S2S}) ||
+         (uop0.sub_op>=1 && uop0.sub_op<=8));
     logic [31:0] vfp_res;
     logic [3:0]  vfp_nzcv_out;
     logic [4:0]  vfp_exc_out;
@@ -638,16 +646,31 @@ module radix_max0_perf_core
 
     generate
         if (ENABLE_VFP) begin : gen_vfp
+            if (COMPACT) begin : capture_operands
+                always_ff @(posedge clk) begin
+                    if (fp_capture) begin
+                        vfp_exec <= uop0;
+                        fp_d <= vfp_s[uop0.vfp_vd];
+                        fp_n <= vfp_s[uop0.vfp_vn];
+                        fp_m <= vfp_s[uop0.vfp_vm];
+                    end
+                end
+            end else begin : direct_operands
+                assign vfp_exec = vfp_uop_mux;
+                assign fp_d = vfp_s[vfp_uop_mux.vfp_vd];
+                assign fp_n = vfp_s[vfp_uop_mux.vfp_vn];
+                assign fp_m = vfp_s[vfp_uop_mux.vfp_vm];
+            end
             radix_max0_perf_vfp u_vfp (
-                .op             (vfp_uop_mux.vfp_op),
-                .ext_op         (vfp_uop_mux.sub_op),
-                .is_signed      (vfp_uop_mux.is_signed),
-                .cvt_rz         (vfp_uop_mux.imm_c),
-                .cmp_quiet_exc  (vfp_uop_mux.imm_c),
-                .imm32          (vfp_uop_mux.imm32),
-                .vd_in          (vfp_s[vfp_uop_mux.vfp_vd]),
-                .vn_in          (vfp_s[vfp_uop_mux.vfp_vn]),
-                .vm_in          (vfp_s[vfp_uop_mux.vfp_vm]),
+                .op             (vfp_exec.vfp_op),
+                .ext_op         (vfp_exec.sub_op),
+                .is_signed      (vfp_exec.is_signed),
+                .cvt_rz         (vfp_exec.imm_c),
+                .cmp_quiet_exc  (vfp_exec.imm_c),
+                .imm32          (vfp_exec.imm32),
+                .vd_in          (fp_d),
+                .vn_in          (fp_n),
+                .vm_in          (fp_m),
                 .fpscr_nzcv_in  (fpscr_nzcv),
                 .res_f32        (vfp_res),
                 .fpscr_nzcv_out (vfp_nzcv_out),
@@ -1236,6 +1259,7 @@ module radix_max0_perf_core
             perf_dcache_hits <= 32'd0;
             perf_snoop_inv   <= 32'd0;
             perf_tlb_walks   <= 32'd0;
+            fp_captured      <= 0;
             state            <= ST_RUN;
         end else begin
             perf_cycles      <= perf_cycles + 32'd1;
@@ -1271,6 +1295,7 @@ module radix_max0_perf_core
 
                 case (state)
                     ST_RUN: begin
+                        fp_captured <= 0;
                         // 1. Asynchronous FIQ / IRQ Entry
                         if (fiq_pending_take) begin
                             spsr_fiq   <= pack_cpsr();
@@ -1350,6 +1375,9 @@ module radix_max0_perf_core
                         // -----------------------------------------------------
                         // 5. IN-ORDER PARTIAL DUAL-ISSUE FAST PATH (2 INSTR/CYC!)
                         // -----------------------------------------------------
+                        else if (fp_capture) begin
+                            fp_captured <= 1;
+                        end
                         else if (can_dual_issue) begin
                             logic [3:0] final_nzcv;
                             logic [3:0] mid_fpscr_nzcv;
@@ -1777,6 +1805,7 @@ module radix_max0_perf_core
                                             if (uop0.mem_excl) begin
                                                 excl_armed      <= 1'b1;
                                                 excl_addr_local <= dmmu_paddr[31:2];
+                                                excl_access <= {dmmu_paddr[1:0],uop0.mem_size};
                                             end
                                             if (dc_hit && !uop0.mem_excl) begin
                                                 raw_w            = dcache_data[dc_idx];
@@ -1835,7 +1864,8 @@ module radix_max0_perf_core
                                             format_store_data(s0_ra, dmmu_paddr[1:0], uop0.mem_size, wbe, wdat);
                                             if (uop0.mem_excl) begin
                                                 excl_armed <= 1'b0;
-                                                if (excl_armed && excl_addr_local == dmmu_paddr[31:2] && excl_strex_ok) begin
+                                                if (excl_armed && excl_addr_local == dmmu_paddr[31:2] && excl_strex_ok &&
+                                                    excl_access == {dmmu_paddr[1:0],uop0.mem_size}) begin
                                                     write_banked_gpr(uop0.rd, 32'd0);
                                                     dbus_req   <= 1'b1;
                                                     dbus_we    <= 1'b1;

@@ -127,6 +127,12 @@ module max9_core
     // Full 32-Register VFPv3-D16 Single-Precision Bank (S0..S31 = D0..D15)
     logic [31:0] vfp_s [0:31];
     logic [3:0]  fpscr_nzcv;
+    logic [27:0] fpscr_low;
+    logic [31:0] fpexc;
+    logic [1:0] excl_offset, excl_size;
+    logic [5:0] multi_fp_left;
+    logic [4:0] multi_fp_reg;
+    logic multi_fp, multi_pair;
 
     logic        excl_armed;
     logic [31:2] excl_paddr;
@@ -395,7 +401,11 @@ module max9_core
         .hw0(t_hw0_s0), .hw1(t_hw1_s0), .pc(fetch_pc), .it_state(cpsr_it), .cin(cpsr_nzcv[1]), .uop(dec_t32_0)
     );
 
-    assign fe_uop0  = cpsr_t ? dec_t32_0 : dec_a32_0;
+    // Pair transfers write both destinations in MEM_MULTI_W, never via CDB.
+    always_comb begin
+        fe_uop0 = cpsr_t ? dec_t32_0 : dec_a32_0;
+        if (fe_uop0.uclass==UOP_DUAL_MEM) fe_uop0.rd_write = 0;
+    end
     assign pc_slot1 = fetch_pc + (cpsr_t ? (fe_uop0.is_32bit ? 32'd4 : 32'd2) : 32'd4);
 
     legv7_t32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(PATENT_EPOCH >= 2032), .ALLOW_VFP(1'b1)) u_t32_1 (
@@ -612,6 +622,7 @@ module max9_core
         logic [31:0] res_lo;
         logic [31:0] res_hi;
         logic [3:0]  res_nzcv;
+        logic        res_q;
         logic        vfp_wr;
         logic [3:0]  res_fpscr;
         logic        fpscr_wr;
@@ -992,15 +1003,16 @@ module max9_core
     // A younger consumer must wait until architectural writeback.
     function automatic logic blocks_rename(input leg_uop_t u);
         // A failed predicate produces no data on the bypass bus.
-        return u.branch_link || (u.cond < 4'he && (u.rd_write || u.set_flags)) ||
-               (u.uclass inside {UOP_MULL, UOP_MULTI_MEM}) ||
+        return u.uclass==UOP_IT || (u.uclass==UOP_VFP && (u.vfp_op inside {VFP_MRS,VFP_MSR})) || u.branch_link || (u.cond < 4'he && (u.rd_write || u.set_flags)) ||
+               (u.uclass inside {UOP_MULL, UOP_MULTI_MEM, UOP_DUAL_MEM}) ||
                (u.mem_wb && (u.uclass inside {UOP_LOAD, UOP_STORE}));
     endfunction
 
     function automatic logic is_serializing(input leg_uop_t u);
         return u.illegal || u.quarantined ||
-               (u.uclass inside {UOP_MULTI_MEM, UOP_TBB, UOP_CP15, UOP_SYS_PSR, UOP_SVC_SMC, UOP_IT, UOP_BARRIER}) ||
-               (u.uclass == UOP_VFP && u.vfp_op == VFP_MRS) ||
+               (u.uclass inside {UOP_MULTI_MEM, UOP_DUAL_MEM, UOP_TBB, UOP_CP15, UOP_SYS_PSR, UOP_SVC_SMC, UOP_IT, UOP_BARRIER}) ||
+               (u.uclass==UOP_MULL && u.sub_op[0]) ||
+               (u.uclass == UOP_VFP && (u.vfp_op inside {VFP_MRS,VFP_MSR})) ||
                (u.rd_write && u.rd == 4'd15);
     endfunction
 
@@ -1013,7 +1025,7 @@ module max9_core
 
     function automatic logic u_writes_vfp(input leg_uop_t u, input logic [4:0] vr);
         return (u.uclass == UOP_VFP) &&
-               (u.vfp_op inside {VFP_ADD_F32, VFP_SUB_F32, VFP_MUL_F32, VFP_MLA_F32, VFP_MLS_F32, VFP_MOV_S2S, VFP_MOV_G2S, VFP_LDR_32}) &&
+               (u.vfp_op inside {VFP_ADD_F32, VFP_SUB_F32, VFP_MUL_F32, VFP_MLA_F32, VFP_MLS_F32, VFP_MOV_S2S, VFP_ABS, VFP_MOV_G2S, VFP_LDR_32}) &&
                (u.vfp_vd == vr);
     endfunction
 
@@ -1190,6 +1202,8 @@ module max9_core
     end
     wire hold_store = SMP && dbus_req && dbus_we && !dbus_ready;
     assign coherent_en = SMP && cp15_sctlr[2];
+    wire local_match = excl_armed && excl_paddr==d_tlb_pa[31:2] &&
+                       excl_offset==d_tlb_pa[1:0] && excl_size==rob[rob_head].uop.mem_size;
     assign excl_word = d_tlb_pa[31:2];
     always_comb begin
         excl_op = 2'b00;
@@ -1201,7 +1215,7 @@ module max9_core
             rob[rob_head].uop.mem_excl && d_tlb_hit && !d_tlb_fault) begin
             if (rob[rob_head].uop.uclass == UOP_LOAD) excl_op = 2'b01;
             if (rob[rob_head].uop.uclass == UOP_STORE)
-                excl_op = (excl_armed && excl_paddr == excl_word) ? 2'b10 : 2'b11;
+                excl_op = local_match ? 2'b10 : 2'b11;
         end
     end
 
@@ -1245,12 +1259,20 @@ module max9_core
             arch_pc   <= RESET_PC;
             fetch_pc  <= RESET_PC;
             cpsr_nzcv <= 4'b0000; cpsr_q <= 1'b0; cpsr_it <= 8'h00;
-            cpsr_a    <= PERFORMANCE;
+            cpsr_a    <= 1'b1;
             cpsr_i    <= 1'b1;    cpsr_f <= 1'b1; cpsr_t  <= 1'b0;
             cpsr_mode <= MODE_SVC;
             spsr_fiq  <= 32'd0; spsr_irq <= 32'd0; spsr_svc <= 32'd0;
             spsr_mon  <= 32'd0; spsr_abt <= 32'd0; spsr_und <= 32'd0;
             fpscr_nzcv <= 4'b0000;
+            fpscr_low <= 0;
+            fpexc <= 32'h40000000;
+            excl_offset <= 0;
+            excl_size <= 0;
+            multi_fp <= 0;
+            multi_pair <= 0;
+            multi_fp_left <= 0;
+            multi_fp_reg <= 0;
             excl_armed <= 1'b0; excl_paddr <= 30'd0;
             cp15_sctlr <= 32'd0; cp15_scr <= 32'd0; cp15_ttbr0 <= 32'd0; cp15_dacr <= 32'd0;
             cp15_dfsr  <= 32'd0; cp15_ifsr<= 32'd0; cp15_dfar  <= 32'd0; cp15_ifar <= 32'd0;
@@ -1463,6 +1485,7 @@ module max9_core
                     rob[mul_vfp_s2.rob_idx].cond_pass      <= mul_vfp_s2.cond_pass;
                     rob[mul_vfp_s2.rob_idx].res_lo         <= mul_vfp_s2.res_lo;
                     rob[mul_vfp_s2.rob_idx].res_hi         <= mul_vfp_s2.res_hi;
+                    rob[mul_vfp_s2.rob_idx].res_q          <= mul_vfp_s2.res_q;
                     rob[mul_vfp_s2.rob_idx].res_nzcv       <= mul_vfp_s2.res_nzcv;
                     rob[mul_vfp_s2.rob_idx].vfp_wr         <= mul_vfp_s2.vfp_wr;
                     rob[mul_vfp_s2.rob_idx].res_fpscr_nzcv <= mul_vfp_s2.res_fpscr;
@@ -1487,16 +1510,30 @@ module max9_core
                     mul_vfp_s1.cond_pass <= scpass;
                     mul_vfp_s1.vfp_wr    <= 1'b0;
                     mul_vfp_s1.fpscr_wr  <= 1'b0;
+                    mul_vfp_s1.res_q     <= slow_mul_q;
                     mul_vfp_s1.res_lo    <= slow_mul_res;
                     mul_vfp_s1.res_hi    <= slow_mul_hi;
                     mul_vfp_s1.res_nzcv  <= scpass ? slow_mul_nzcv : rob[slow_sel_idx].flg_val;
                     mul_vfp_s1.res_fpscr <= vfp_nzcv_out;
 
+                    // Accumulating long multiplies issue alone with both old destinations committed.
+                    if (rob[slow_sel_idx].uop.uclass==UOP_MULL && rob[slow_sel_idx].uop.sub_op[0]) begin
+                        logic [63:0] acc;
+                        acc = {slow_mul_hi,slow_mul_res} + {rob[slow_sel_idx].ra_val,
+                            read_banked_gpr(rob[slow_sel_idx].uop.rd,cpsr_mode,cpsr_t,rob[slow_sel_idx].uop.pc)};
+                        mul_vfp_s1.res_lo <= acc[31:0];
+                        mul_vfp_s1.res_hi <= acc[63:32];
+                        mul_vfp_s1.res_nzcv <= {acc[63],acc==0,rob[slow_sel_idx].flg_val[1:0]};
+                    end
                     if (rob[slow_sel_idx].uop.uclass == UOP_VFP) begin
                         case (rob[slow_sel_idx].uop.vfp_op)
                             VFP_ADD_F32, VFP_SUB_F32, VFP_MUL_F32, VFP_MLA_F32, VFP_MLS_F32, VFP_MOV_S2S: begin
                                 mul_vfp_s1.vfp_wr <= scpass;
                                 mul_vfp_s1.res_lo <= vfp_res_out;
+                            end
+                            VFP_ABS: begin
+                                mul_vfp_s1.vfp_wr <= scpass;
+                                mul_vfp_s1.res_lo <= {1'b0,rob[slow_sel_idx].rm_val[30:0]};
                             end
                             VFP_MOV_G2S: begin
                                 mul_vfp_s1.vfp_wr <= scpass;
@@ -1504,7 +1541,8 @@ module max9_core
                             end
                             VFP_MOV_S2G: mul_vfp_s1.res_lo <= rob[slow_sel_idx].vn_val;
                             VFP_MRS: begin
-                                mul_vfp_s1.res_lo   <= {fpscr_nzcv, 28'd0};
+                                mul_vfp_s1.res_lo   <= rob[slow_sel_idx].uop.sub_op==8 ?
+                                    fpexc : {fpscr_nzcv, fpscr_low};
                                 mul_vfp_s1.res_nzcv <= scpass ? fpscr_nzcv : rob[slow_sel_idx].flg_val;
                             end
                             VFP_CMP_F32, VFP_CMPZ_F32: mul_vfp_s1.fpscr_wr <= scpass;
@@ -1595,12 +1633,18 @@ module max9_core
                                             write_arch_gpr(hu.rn, cpsr_mode, head_ls_wb);
                                         if (hu.mem_excl) begin
                                             excl_armed <= 1'b0;
-                                            if (excl_armed && excl_paddr == d_tlb_pa[31:2] && (!SMP || strex_ok)) begin
+                                            if (local_match && (!SMP || strex_ok)) begin
                                                 rob[rob_head].res_lo <= 32'd0;
                                                 cdb3_v = 1'b1; cdb3_val = 32'd0;
                                                 excl_armed <= 1'b0;
-                                                dbus_req   <= 1'b1; dbus_we <= 1'b1; dbus_be <= 4'b1111;
-                                                dbus_paddr <= {d_tlb_pa[31:2], 2'b00}; dbus_wdata <= wval;
+                                                dbus_req <= 1; dbus_we <= 1;
+                                                dbus_be <= lanes(hu.mem_size,d_tlb_pa[1:0]);
+                                                dbus_paddr <= {d_tlb_pa[31:2],2'b00};
+                                                case (hu.mem_size)
+                                                    0: dbus_wdata <= {4{wval[7:0]}};
+                                                    1: dbus_wdata <= {2{wval[15:0]}};
+                                                    default: dbus_wdata <= wval;
+                                                endcase
                                                 dc_valid[d_tlb_pa[4:2]] <= 1'b0;
                                             end else begin
                                                 rob[rob_head].res_lo <= 32'd1;
@@ -1633,6 +1677,8 @@ module max9_core
                                         if (hu.mem_excl) begin
                                             excl_armed <= 1'b1;
                                             excl_paddr <= d_tlb_pa[31:2];
+                                            excl_offset <= d_tlb_pa[1:0];
+                                            excl_size <= hu.mem_size;
                                         end
                                         if (cp15_sctlr[2] && (!SMP || (d_tlb_pa[31:28] == 4'h2 && !hu.mem_excl &&
                                             !scu_inv_all && !(snoop_valid && snoop_paddr == d_tlb_pa[31:2]))) && dc_valid[d_tlb_pa[4:2]] && dc_tag[d_tlb_pa[4:2]] == d_tlb_pa[31:5])
@@ -1663,7 +1709,7 @@ module max9_core
                                         end
                                     end
                                 end
-                            end else if (hu.uclass == UOP_MULTI_MEM) begin
+                            end else if (hu.uclass inside {UOP_MULTI_MEM,UOP_DUAL_MEM}) begin
                                 logic [4:0] nregs;
                                 nregs                   = popcount16(hu.reglist);
                                 rob[rob_head].issued    <= 1'b1;
@@ -1671,7 +1717,18 @@ module max9_core
                                 multi_mask              <= hu.reglist;
                                 multi_is_load           <= hu.sub_op[0];
                                 multi_do_wb             <= hu.mem_wb;
-                                if (hu.mem_add) begin
+                                multi_pair <= hu.uclass==UOP_DUAL_MEM;
+                                multi_fp <= hu.sub_op[2];
+                                multi_fp_reg <= hu.vfp_vd;
+                                multi_fp_left <= hu.imm32[7:2];
+                                if (hu.uclass==UOP_DUAL_MEM) begin
+                                    multi_mask <= 16'h3;
+                                    multi_va <= head_ls_va;
+                                    multi_wb_val <= head_ls_wb;
+                                end else if (hu.sub_op[2]) begin
+                                    multi_va <= hu.mem_add ? rob[rob_head].rn_val : head_ls_wb;
+                                    multi_wb_val <= head_ls_wb;
+                                end else if (hu.mem_add) begin
                                     multi_va     <= rob[rob_head].rn_val + (hu.mem_pre ? 32'd4 : 32'd0);
                                     multi_wb_val <= rob[rob_head].rn_val + {25'd0, nregs, 2'b00};
                                 end else begin
@@ -1679,7 +1736,7 @@ module max9_core
                                     multi_wb_val <= rob[rob_head].rn_val - {25'd0, nregs, 2'b00};
                                 end
                                 mem_state <= MEM_MULTI_RUN;
-                            end else if (is_serializing(hu)) begin
+                            end else if (is_serializing(hu) && hu.uclass!=UOP_VFP && hu.uclass!=UOP_MULL) begin
                                 rob[rob_head].issued    <= 1'b1;
                                 rob[rob_head].ready     <= 1'b1;
                                 rob[rob_head].cond_pass <= 1'b1;
@@ -1747,7 +1804,7 @@ module max9_core
                     end
 
                     MEM_MULTI_RUN: begin
-                        if (multi_mask == 16'd0) begin
+                        if (multi_fp ? multi_fp_left==0 : multi_mask==0) begin
                             if (multi_do_wb)
                                 write_arch_gpr(rob[rob_head].uop.rn, cpsr_mode, multi_wb_val);
                             rob[rob_head].ready <= 1'b1;
@@ -1755,7 +1812,8 @@ module max9_core
                         end else begin
                             logic [3:0]  r;
                             logic [31:0] m_pa;
-                            r    = lowest_bit16(multi_mask);
+                            r = multi_pair ? (multi_mask[0] ? rob[rob_head].uop.rd : rob[rob_head].uop.ra)
+                                           : lowest_bit16(multi_mask);
                             m_pa = multi_va;
                             if (cp15_sctlr[0]) begin
                                 for (int i = 0; i < 8; i++) begin
@@ -1765,10 +1823,11 @@ module max9_core
                                         m_pa = tlb[i].is_section ? {tlb[i].ppn[19:8], multi_va[19:0]} : {tlb[i].ppn, multi_va[11:0]};
                                 end
                             end
-                            multi_mask <= multi_mask & ~(16'd1 << r);
+                            if (multi_fp) multi_fp_left <= multi_fp_left-1;
+                            multi_mask <= multi_pair ? (multi_mask << 1) & 16'h2 : multi_mask & ~(16'd1 << r);
                             multi_va   <= multi_va + 32'd4;
                             if (multi_is_load) begin
-                                if (multi_do_wb && multi_mask == (16'd1 << r) && rob[rob_head].uop.rn != r) begin
+                                if (!multi_fp && !multi_pair && multi_do_wb && multi_mask == (16'd1 << r) && rob[rob_head].uop.rn != r) begin
                                     write_arch_gpr(rob[rob_head].uop.rn, cpsr_mode, multi_wb_val);
                                     multi_do_wb <= 1'b0;
                                 end
@@ -1782,14 +1841,19 @@ module max9_core
                                 dbus_we             <= 1'b1;
                                 dbus_be             <= 4'b1111;
                                 dbus_paddr          <= {m_pa[31:2], 2'b00};
-                                dbus_wdata          <= read_banked_gpr(r, cpsr_mode, cpsr_t, rob[rob_head].uop.pc);
+                                if (multi_fp) multi_fp_reg <= multi_fp_reg+1;
+                                dbus_wdata          <= multi_fp ? vfp_s[multi_fp_reg] : read_banked_gpr(r, cpsr_mode, cpsr_t, rob[rob_head].uop.pc);
                                 dc_valid[m_pa[4:2]] <= 1'b0;
                             end
                         end
                     end
 
                     MEM_MULTI_W: begin
-                        if (multi_cur_reg == 4'd15) begin
+                        if (multi_fp) begin
+                            vfp_s[multi_fp_reg] <= dbus_rdata;
+                            multi_fp_reg <= multi_fp_reg+1;
+                            mem_state <= MEM_MULTI_RUN;
+                        end else if (multi_cur_reg == 4'd15) begin
                             rob[rob_head].is_ctrl_redirect <= 1'b1;
                             rob[rob_head].target_t         <= dbus_rdata[0];
                             rob[rob_head].target_pc        <= dbus_rdata[0] ? {dbus_rdata[31:1], 1'b0} : {dbus_rdata[31:2], 2'b00};
@@ -1976,7 +2040,7 @@ module max9_core
                                 end
                             end else if (hu0.sub_op == 4'd4 && cpsr_mode != MODE_USR) begin
                                 if (hu0.imm32[19]) begin
-                                    if (PERFORMANCE && hu0.imm32[8]) cpsr_a <= hu0.imm32[18];
+                                    if (hu0.imm32[8]) cpsr_a <= hu0.imm32[18];
                                     if (hu0.imm32[7]) cpsr_i <= hu0.imm32[18];
                                     if (hu0.imm32[6]) cpsr_f <= hu0.imm32[18];
                                 end
@@ -1997,7 +2061,7 @@ module max9_core
                                         rpsr = read_spsr(cpsr_mode);
                                         cpsr_nzcv <= rpsr[31:28]; cpsr_q <= rpsr[27];
                                         cpsr_it   <= {rpsr[15:10], rpsr[26:25]};
-                                        if (PERFORMANCE) cpsr_a <= rpsr[8];
+                                        cpsr_a <= rpsr[8];
                                         cpsr_i    <= rpsr[7]; cpsr_f <= rpsr[6]; cpsr_t <= rpsr[5];
                                         cpsr_mode <= arm_mode_e'(rpsr[4:0]);
                                         flush_ooo_pipeline(he0.res_lo & (rpsr[5] ? 32'hFFFF_FFFE : 32'hFFFF_FFFC));
@@ -2021,12 +2085,17 @@ module max9_core
                                 if (vrat_v[hu0.vfp_vd] && vrat_tag[hu0.vfp_vd] == head0)
                                     vrat_v[hu0.vfp_vd] <= 1'b0;
                             end
+                            if (hu0.uclass==UOP_VFP && hu0.vfp_op==VFP_MSR) begin
+                                if (hu0.sub_op==8) fpexc <= he0.rn_val & 32'h40000000;
+                                else {fpscr_nzcv,fpscr_low} <= he0.rn_val;
+                            end
                             if (he0.fpscr_wr) fpscr_nzcv <= he0.res_fpscr_nzcv;
                             if (hu0.set_flags && !(hu0.rd_write && hu0.rd == 4'd15)) begin
                                 cpsr_nzcv <= he0.res_nzcv;
                                 if (frat_v && frat_tag == head0) frat_v <= 1'b0;
                             end
-                            if (hu0.uclass == UOP_MISC) cpsr_q <= he0.res_q;
+                            if ((hu0.uclass==UOP_MISC || (hu0.uclass==UOP_MUL && hu0.sub_op==4)) &&
+                                he0.res_q) cpsr_q <= 1'b1;
 
                             if (hu0.uclass == UOP_BRANCH || hu0.uclass == UOP_BX) begin
                                 logic [4:0] u_pht_idx;
@@ -2111,7 +2180,8 @@ module max9_core
                                 cpsr_nzcv <= he1.res_nzcv;
                                 if (frat_v && frat_tag == head1) frat_v <= 1'b0;
                             end
-                            if (hu1.uclass == UOP_MISC) cpsr_q <= he1.res_q;
+                            if ((hu1.uclass==UOP_MISC || (hu1.uclass==UOP_MUL && hu1.sub_op==4)) &&
+                                he1.res_q) cpsr_q <= 1'b1;
 
                             if (hu1.uclass == UOP_BRANCH) begin
                                 logic [4:0] u_pht1;

@@ -31,7 +31,11 @@ def verilate(files, bench, core, defines=()):
         if normalized!=body:
             Path(path.name).write_text(normalized,encoding="utf-8")
             files[i]=path.name
-    run(shutil.which("verilator-cli") or "verilator","--binary","--timing","-j","2","--unroll-count","1024",
+    compiler=shutil.which("verilator-cli") or "verilator"
+    version=subprocess.check_output([compiler,"--version"],text=True)
+    # 5.006 must statically unroll the ROB wakeup loop before NBA lowering.
+    extra=["--unroll-stmts","100000"] if "5.006" in version else []
+    run(compiler,"--binary","--timing","-j","2","--unroll-count","1024",*extra,
         "-I"+str(root),"-DLEG_LSU_WAIT","-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
         "--Mdir","obj_"+core,"--top-module",bench,
         *("-D"+flag for flag in defines), *(["-DULTRA"] if core=="ultra" else []), *files)
@@ -46,12 +50,16 @@ def compile_rtl(core, benchmark=False, lsu=False):
         "radix_max0_perf_vfp","radix_max0_perf_dual_decoder","radix_max0_perf_core"]
     files.extend(base+cpu+"/rtl/"+n+".sv" for n in modules)
     top = "radix-max9-performance" if big else "radix-max0-plus"
+    if core=="base":
+        top = "radix-max9"
     if core=="ultra":
         top = "radix-max9-ultra"
     files.append(base+top+"/rtl/"+top.replace("-","_")+"_core.sv")
     bench = "tb_performance" if big else "tb_plus"
     flags = ["-d","ULTRA"] if core=="ultra" else []
     defines = ["LSU_TEST"] if lsu else (["BENCHMARK"] + (["BIG_CORE"] if big else [])) if benchmark else []
+    if core=="base":
+        defines.append("BASE_MAX9")
     if benchmark and big and os.getenv("LEG_OOO")=="1":
         defines.append("BENCH_OOO")
     if os.getenv("LEG_SIM")=="verilator":
@@ -82,6 +90,103 @@ cases = {
     "c_arm": "mov r0,#37\nmov r1,#64\nbl mix",
     "c_thumb": "mov r0,#37\nmov r1,#64\nblx mix",
     "patch": "adr r0,1f\nmovw r1,#0x402a\nmovt r1,#0xe3a0\nstr r1,[r0]\ndsb sy\nisb sy\nb 1f\nnop\n1: mov r4,#1",
+    "v7_order": """dmb ish
+dsb ish
+dmb ishst
+dsb sy
+isb sy
+""",
+    "v7_pair": """sub r4,sp,#64
+mov r2,#17
+mov r3,#34
+strd r2,r3,[r4]
+mov r2,#0
+mov r3,#0
+ldrd r2,r3,[r4],#8
+strd r2,r3,[r4,#8]!
+ldrd r6,r7,[r4]
+""",
+    "v7_stack": """mov r0,#0x40000000
+vmsr fpexc,r0
+vmrs r2,fpexc
+movw r0,#0
+movt r0,#0xbf80
+vmov s0,r0
+vabs.f32 s1,s0
+vpush {s0-s1}
+mov r1,sp
+vpop {s2-s3}
+vmov r3,s2
+vmov r4,s3
+vmsr fpscr,r2
+vmrs r5,fpscr
+""",
+    "v7_excl": """sub r4,sp,#64
+mvn r0,#0
+str r0,[r4]
+mov r0,#42
+ldrexb r2,[r4]
+strexb r2,r0,[r4]
+ldr r3,[r4]
+add r4,r4,#2
+ldrexh r5,[r4]
+strexh r6,r0,[r4]
+ldr r7,[r4,#-2]
+""",
+    "v7_mac": """mov r0,#7
+mvn r1,#0
+mov r2,#13
+mls r3,r0,r1,r2
+umlal r2,r3,r0,r1
+smlal r2,r3,r0,r1
+rev16 r4,r2
+rbit r5,r3
+revsh r6,r2
+""",
+    "v7_it": """adr r1,1f
+add r1,r1,#1
+mov r0,#2
+blx r1
+b 2f
+.thumb
+1: subs r2,r0,#1
+it eq
+bxeq lr
+adds r2,#3
+bx lr
+.align 2
+.arm
+2: nop
+""",
+    "v7_ext": """movw r0,#0x80ff
+movt r0,#0x81fe
+uxth r1,r0
+sxth r2,r0,ror #8
+uxth r3,r0,ror #16
+sxth r4,r0,ror #24
+uxtb r5,r0,ror #8
+sxtb r6,r0,ror #16
+cmp r1,r1
+uxthne r1,r6
+sxtheq r7,r0
+""",
+    "v7_dsp": """movw r0,#0x8000
+movt r0,#0x7fff
+movw r1,#0x8000
+movt r1,#0xffff
+smulbb r2,r0,r1
+smulbt r3,r0,r1
+smultb r4,r0,r1
+smultt r5,r0,r1
+smlabt r6,r0,r1,r3
+smlatb r7,r0,r1,r6
+smlatt r8,r0,r1,r7
+cmp r2,r2
+smlabbne r9,r0,r1,r2
+smlabb r9,r0,r1,r2
+uxth r10,r9
+smlabb r11,r0,r1,r4
+""",
     "vfp": "mov r0,#0x3f800000\nvmov s0,r0\nvmov s1,r0\n.rept 24\nvadd.f32 s1,s1,s0\nvmov r2,s1\n.endr",
 }
 
@@ -119,6 +224,8 @@ def simulate(core):
     manifest = json.loads(Path("manifest.json").read_text())
     with open("cases.txt","w") as f:
         for name,halt in manifest.items():
+            if core=="base" and not name.startswith("v7_"):
+                continue
             if core=="plus":
                 print(name,end=" ",file=f)
             args=[name+".hex vec.hex",core+"_"+name+".rtl",hex(halt)[2:],4096]
@@ -142,13 +249,13 @@ def simulate(core):
 
 if __name__=="__main__":
     os.chdir(build)
-    for stage in sys.argv[1:] or ["golden","performance","plus","ultra","check"]:
+    for stage in sys.argv[1:] or ["golden","base","performance","plus","ultra","check"]:
         if stage=="golden":
             golden()
         elif stage=="check":
             import compare
             compare.check(cases, os.getenv("LEG_CORE"))
         else:
-            if stage in ("plus","performance","ultra"):
+            if stage in ("plus","performance","ultra","base"):
                 compile_rtl(stage)
             simulate(stage.removeprefix("sim-"))

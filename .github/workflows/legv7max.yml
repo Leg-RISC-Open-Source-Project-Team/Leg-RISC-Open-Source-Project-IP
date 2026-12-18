@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        core: [plus, performance, ultra]
+        core: [base, plus, performance, ultra]
     env:
       LEG_CORE: ${{ matrix.core }}
       LEG_SIM: verilator
@@ -22,7 +22,7 @@ jobs:
           .venv/bin/pip install verilator==5.54.0
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - run: python3 verification/legv7max/run.py golden "$LEG_CORE" check
-      - if: matrix.core != 'plus'
+      - if: matrix.core == 'performance' || matrix.core == 'ultra'
         run: python3 verification/legv7max/lsu.py
       - uses: actions/upload-artifact@v4
         if: always()

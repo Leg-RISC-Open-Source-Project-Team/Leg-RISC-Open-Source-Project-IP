@@ -17,7 +17,7 @@ Lean 2-wide out-of-order **Legv7Max** performance core (`max9_core.sv` with `PER
 
 ## Measured IPC & QEMU Lockstep (XSIM + QEMU Cortex-A9)
 
-All 19 suites (**4,186 / 4,186 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):
+All 27 suites (**4,272 / 4,272 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):
 
 | Benchmark | Insts | Cycles | Measured IPC | Max Retire | Max Issue |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -30,14 +30,22 @@ All 19 suites (**4,186 / 4,186 instructions**) matched QEMU zero-diff ([results.
 | `memory` | 122 | 219 | **0.56** | 2 | 2 |
 | `multiply` | 130 | 131 | **0.99** | 2 | 3 |
 | `thumb` | 101 | 126 | **0.80** | 2 | 3 |
-| `fill` | 194 | 388 | **0.50** | 1 | 2 |
+| `fill` | 194 | 388 | **0.50** | 1 | 1 |
 | `page` | 5 | 8 | **0.62** | 2 | 3 |
 | `line` | 5 | 9 | **0.56** | 1 | 3 |
 | `slot4` | 5 | 8 | **0.62** | 2 | 3 |
-| `mixed` | 9 | 12 | **0.75** | 2 | 3 |
+| `mixed` | 9 | 14 | **0.64** | 2 | 3 |
 | `switch` | 10 | 14 | **0.71** | 2 | 2 |
 | `c_arm` | 458 | 336 | **1.36** | 2 | 3 |
 | `c_thumb` | 458 | 457 | **1.00** | 2 | 3 |
 | `patch` | 8 | 19 | **0.42** | 1 | 2 |
-| `vfp` | 51 | 107 | **0.48** | 1 | 2 |
-| **19-Suite Total** | **4186** | **3414** | **1.23** | — | — |
+| `v7_order` | 5 | 15 | **0.33** | 1 | 0 |
+| `v7_pair` | 9 | 35 | **0.26** | 2 | 2 |
+| `v7_stack` | 14 | 56 | **0.25** | 1 | 1 |
+| `v7_excl` | 11 | 17 | **0.65** | 2 | 2 |
+| `v7_mac` | 9 | 21 | **0.43** | 2 | 2 |
+| `v7_it` | 11 | 24 | **0.46** | 2 | 2 |
+| `v7_ext` | 11 | 12 | **0.92** | 2 | 2 |
+| `v7_dsp` | 16 | 26 | **0.62** | 2 | 2 |
+| `vfp` | 51 | 107 | **0.48** | 1 | 1 |
+| **27-Suite Total** | **4272** | **3622** | **1.18** | — | — |

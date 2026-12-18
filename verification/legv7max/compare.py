@@ -14,13 +14,16 @@ def check(cases, selected=None):
     report = {}
     stress = {}
     manifest = json.loads(Path("manifest.json").read_text())
-    for core, width in (("performance", 2), ("plus", 1), ("ultra", 4)):
+    targets = [("performance", 2), ("plus", 1), ("ultra", 4)]
+    if selected=="base" or (not selected and Path("base.log").exists()):
+        targets.append(("base",2))
+    for core, width in targets:
         if selected and core!=selected:
             continue
         log = Path(core+".log").read_text(errors="replace")
         if "Fatal:" in log or "ERROR:" in log or "$finish" not in log:
             raise RuntimeError(core+" simulation did not finish cleanly")
-        if width>1:
+        if width>1 and core!="base":
             expected={(v,s) for v in (4,8,16) for s in (1,2,3)} | {(12,0),(24,0)}
             passed={(int(v),int(s)) for v,s in re.findall(r"EXCEPTION PASS (\d+) (\d+)",log)}
             if expected!=passed:
@@ -33,6 +36,8 @@ def check(cases, selected=None):
             stress[core]=stats
         results = {}
         for name in cases:
+            if core=="base" and not name.startswith("v7_"):
+                continue
             golden = read(name+".gold")
             trace = core+"_"+name+".rtl"
             actual = read(trace)

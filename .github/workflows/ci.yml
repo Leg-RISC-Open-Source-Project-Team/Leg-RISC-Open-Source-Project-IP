@@ -44,6 +44,7 @@ jobs:
           - radix-embedded3
           - radix-rt4
           - radix-max0
+          - radix-max0-plus
           - radix-max0-performance
           - radix-max9
           - radix-max9-performance
@@ -59,3 +60,17 @@ jobs:
           .venv/bin/pip install verilator==5.54.0
           source .venv/bin/activate
           python3 verification/legacy/smoke.py "$CPU"
+
+  verilator-5006:
+    name: Verilator 5.006 ROB wakeup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: debian:bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends verilator g++ make python3
+          verilator --version | grep '5.006'
+          LEG_SIM=verilator python3 verification/legacy/smoke.py radix-max9-performance
+          LEG_SIM=verilator python3 verification/legacy/smoke.py radix-max9-ultra

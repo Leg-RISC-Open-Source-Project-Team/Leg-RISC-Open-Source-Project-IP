@@ -1,14 +1,14 @@
 # CoreMark 与 TAGE
 
-同一份 A32 镜像，XSIM 零等待 RAM，默认访存配置。每核计时区均退休 315,176 条指令。
+同一份 A32 镜像，XSIM 零等待 RAM，默认访存配置。每核计时区均退休 295,635 条指令。
 
 | 核 | 单轮周期 ↓ | IPC | 迭代/s/MHz 估算 ↑ |
 | --- | ---: | ---: | ---: |
-| Max0Plus | 328,161 | 0.960 | 3.047 |
-| Max9Performance | 401,935 | 0.784 | 2.488 |
-| Max9Ultra | 401,835 | 0.784 | 2.489 |
+| Max0Plus | 308,830 | 0.957 | 3.238 |
+| Max9Performance | 377,393 | 0.783 | 2.650 |
+| Max9Ultra | 377,102 | 0.784 | 2.652 |
 
-Arm GCC 14.2.1，`-O2 -marm -march=armv5t -mtune=cortex-a9 -mfloat-abi=soft`。三核使用相同的指令子集。直接面向 v7-A 编译时遇到 SMULBB 和 UXTH 兼容性问题。性能种子 0、0、0x66，数据集 2,000 B。计时从 start_time 写入 1 到 stop_time 写入 2。五项 CRC 依次为 `e9f5 e714 1fd7 8e3a e714`。估算值取一百万除以单轮周期，未达到正式 CoreMark 的 10 秒要求。
+Arm GCC 14.2.1，`-O2 -marm -march=armv7-a -mtune=cortex-a9 -mfloat-abi=soft`。三核使用同一份镜像，包含 SMULBB、SMLABB、UXTH 和 Thumb 除法例程。性能种子 0、0、0x66，数据集 2,000 B。计时从 start_time 写入 1 到 stop_time 写入 2。五项 CRC 依次为 `e9f5 e714 1fd7 8e3a e714`。估算值取一百万除以单轮周期，未达到正式 CoreMark 的 10 秒要求。
 
 ## 长历史预测
 
@@ -43,7 +43,7 @@ python verification/legv7max/benchmark/tage.py
 
 | 乱序读回归 | 单轮周期 | 总读请求 | 完整转发 | 冲刷后丢弃 | CRC |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Max9Performance | 470,335 | 40,260 | 204 | 620 | 5/5 |
-| Max9Ultra | 525,759 | 40,296 | 205 | 658 | 5/5 |
+| Max9Performance | 448,918 | 39,671 | 206 | 670 | 5/5 |
+| Max9Ultra | 504,055 | 39,684 | 206 | 684 | 5/5 |
 
 读请求、转发和丢弃统计覆盖整个仿真。两核可用 ID 范围不同，读延迟分布也不同。这组数据只检查正确性，不用于比较加速比。CoreMark 未触发部分命中，另用 STRB、STRH 和 LDR 的定向用例检查字节合并。

@@ -100,6 +100,7 @@ module radix_max0_core
     logic [3:0]  fpscr_nzcv;
 
     logic        excl_armed;
+    logic [3:0] excl_access;
     logic [31:2] excl_addr_local;
     logic        event_reg;
 
@@ -376,16 +377,20 @@ module radix_max0_core
     assign is_mem_load  = (dec_uop.uclass == UOP_LOAD)  || (dec_uop.uclass == UOP_VFP && dec_uop.vfp_op == VFP_LDR_32);
     assign is_mem_store = (dec_uop.uclass == UOP_STORE) || (dec_uop.uclass == UOP_VFP && dec_uop.vfp_op == VFP_STR_32);
 
-    logic [4:0]  multi_nregs_comb;
+    logic [5:0]  multi_nregs_comb, fp_left;
+    logic [4:0] fp_reg;
+    logic multi_fp;
+    logic [31:0] fpexc;
+    logic [27:0] fpscr_low;
     logic [31:0] multi_start_va_comb, multi_wb_va_comb;
     always_comb begin
-        multi_nregs_comb = popcount16(dec_uop.reglist);
+        multi_nregs_comb = dec_uop.sub_op[2] ? dec_uop.imm32[7:2] : {1'b0,popcount16(dec_uop.reglist)};
         if (dec_uop.mem_add) begin
             multi_start_va_comb = alu_rn + (dec_uop.mem_pre ? 32'd4 : 32'd0);
-            multi_wb_va_comb    = alu_rn + ({25'd0, multi_nregs_comb, 2'b00});
+            multi_wb_va_comb    = alu_rn + ({24'd0, multi_nregs_comb, 2'b00});
         end else begin
-            multi_start_va_comb = alu_rn - ({25'd0, multi_nregs_comb, 2'b00}) + (dec_uop.mem_pre ? 32'd0 : 32'd4);
-            multi_wb_va_comb    = alu_rn - ({25'd0, multi_nregs_comb, 2'b00});
+            multi_start_va_comb = alu_rn - ({24'd0, multi_nregs_comb, 2'b00}) + (dec_uop.mem_pre ? 32'd0 : 32'd4);
+            multi_wb_va_comb    = alu_rn - ({24'd0, multi_nregs_comb, 2'b00});
         end
     end
 
@@ -534,6 +539,11 @@ module radix_max0_core
 
             for (int i = 0; i < 32; i++) vfp_s[i] <= 32'd0;
             fpscr_nzcv <= 4'd0;
+            fpscr_low <= 0;
+            fpexc <= 32'h40000000;
+            multi_fp <= 0;
+            fp_left <= 0;
+            fp_reg <= 0;
 
             excl_armed      <= 1'b0;
             excl_addr_local <= 30'd0;
@@ -703,6 +713,7 @@ module radix_max0_core
                                         if (dec_uop.uclass == UOP_MULL) begin
                                             logic [63:0] m64;
                                             m64 = {alu_res_hi, alu_res};
+                                            if (dec_uop.sub_op[0]) m64 = m64 + {read_gpr(dec_uop.ra),read_gpr(dec_uop.rd)};
                                             if (dec_uop.set_flags) begin
                                                 cpsr_nzcv[3] <= m64[63];
                                                 cpsr_nzcv[2] <= (m64 == 64'd0);
@@ -787,6 +798,7 @@ module radix_max0_core
                                         if (dec_uop.mem_excl) begin
                                             excl_armed      <= 1'b1;
                                             excl_addr_local <= dmmu_paddr[31:2];
+                                            excl_access <= {dmmu_paddr[1:0],dec_uop.mem_size};
                                         end
 
                                         if (dc_hit && !dec_uop.mem_excl) begin
@@ -837,15 +849,16 @@ module radix_max0_core
                                         endcase
 
                                         if (dec_uop.mem_excl) begin
-                                            if (excl_armed && excl_addr_local == dmmu_paddr[31:2] && excl_strex_ok) begin
+                                            excl_armed <= 0;
+                                            if (excl_armed && excl_addr_local == dmmu_paddr[31:2] && excl_strex_ok &&
+                                                excl_access == {dmmu_paddr[1:0],dec_uop.mem_size}) begin
                                                 write_banked_gpr(dec_uop.rd, 32'd0);
-                                                excl_armed <= 1'b0;
                                                 dbus_req   <= 1'b1;
                                                 dbus_we    <= 1'b1;
-                                                dbus_be    <= 4'b1111;
+                                                dbus_be    <= wbe;
                                                 dbus_paddr <= {dmmu_paddr[31:2], 2'b00};
-                                                dbus_wdata <= alu_ra;
-                                                if (dc_hit) dcache_data[dc_idx] <= alu_ra;
+                                                dbus_wdata <= wdat;
+                                                dcache_valid[dc_idx] <= 0;
                                             end else begin
                                                 write_banked_gpr(dec_uop.rd, 32'd1);
                                             end
@@ -863,6 +876,9 @@ module radix_max0_core
                                     end
 
                                     UOP_MULTI_MEM: begin
+                                        multi_fp <= dec_uop.sub_op[2];
+                                        fp_left <= dec_uop.imm32[7:2];
+                                        fp_reg <= dec_uop.vfp_vd;
                                         multi_mask    <= dec_uop.reglist;
                                         multi_is_load <= dec_uop.sub_op[0];
                                         multi_s_bit   <= dec_uop.sub_op[1];
@@ -986,11 +1002,16 @@ module radix_max0_core
                                     end
 
                                     UOP_VFP: if (ENABLE_VFP) begin
-                                        if (dec_uop.sub_op == 4'd1) begin
+                                        if (dec_uop.vfp_op==VFP_NOP && dec_uop.sub_op == 4'd1) begin
                                             vfp_s[dec_uop.vfp_vd] <= int32_to_fp32(vfp_s[dec_uop.vfp_vm], dec_uop.is_signed);
                                         end else case (dec_uop.vfp_op)
                                             VFP_ADD_F32, VFP_SUB_F32, VFP_MUL_F32, VFP_MLA_F32, VFP_MLS_F32:
                                                 vfp_s[dec_uop.vfp_vd] <= vfp_res;
+                                            VFP_ABS: vfp_s[dec_uop.vfp_vd] <= {1'b0,vfp_s[dec_uop.vfp_vm][30:0]};
+                                            VFP_MSR: begin
+                                                if (dec_uop.sub_op==8) fpexc <= alu_rn & 32'h40000000;
+                                                else {fpscr_nzcv,fpscr_low} <= alu_rn;
+                                            end
                                             VFP_MOV_S2S:
                                                 vfp_s[dec_uop.vfp_vd] <= vfp_s[dec_uop.vfp_vm];
                                             VFP_MOV_G2S:
@@ -1001,7 +1022,7 @@ module radix_max0_core
                                                 fpscr_nzcv <= vfp_nzcv_out;
                                             VFP_MRS: begin
                                                 if (dec_uop.set_flags) cpsr_nzcv <= fpscr_nzcv;
-                                                else write_banked_gpr(dec_uop.rd, {fpscr_nzcv, 28'd0});
+                                                else write_banked_gpr(dec_uop.rd, dec_uop.sub_op==8 ? fpexc : {fpscr_nzcv,fpscr_low});
                                             end
                                             VFP_LDR_32: begin
                                                 if (dc_hit) begin
@@ -1035,16 +1056,17 @@ module radix_max0_core
                     end
 
                     ST_MULTI_STEP: begin
-                        if (multi_mask == 16'd0) begin
+                        if (multi_fp ? fp_left==0 : multi_mask==0) begin
                             if (multi_do_wb) write_banked_gpr(multi_rn, multi_wb_val);
                             state <= ST_RUN;
                         end else begin
                             logic [3:0] r;
                             r = lowest_bit16(multi_mask);
+                            if (multi_fp) fp_left <= fp_left-1;
                             multi_mask <= multi_mask & ~(16'd1 << r);
                             multi_pa   <= multi_pa + 32'd4;
                             if (multi_is_load) begin
-                                if (multi_do_wb && (multi_mask == (16'd1 << r))) begin
+                                if (!multi_fp && multi_do_wb && (multi_mask == (16'd1 << r))) begin
                                     if (multi_rn != r) write_banked_gpr(multi_rn, multi_wb_val);
                                     multi_do_wb <= 1'b0;
                                 end
@@ -1060,15 +1082,20 @@ module radix_max0_core
                                 dbus_we    <= 1'b1;
                                 dbus_be    <= 4'b1111;
                                 dbus_paddr <= {multi_pa[31:2], 2'b00};
-                                dbus_wdata <= read_gpr(r);
+                                if (multi_fp) fp_reg <= fp_reg+1;
+                                dbus_wdata <= multi_fp ? vfp_s[fp_reg] : read_gpr(r);
                                 if (dcache_valid[midx] && dcache_tag[midx] == multi_pa[31:8])
-                                    dcache_data[midx] <= read_gpr(r);
+                                    dcache_data[midx] <= multi_fp ? vfp_s[fp_reg] : read_gpr(r);
                             end
                         end
                     end
 
                     ST_MULTI_WAIT: begin
-                        if (multi_cur_reg == 4'd15) begin
+                        if (multi_fp) begin
+                            vfp_s[fp_reg] <= dbus_rdata;
+                            fp_reg <= fp_reg+1;
+                            state <= ST_MULTI_STEP;
+                        end else if (multi_cur_reg == 4'd15) begin
                             if (multi_s_bit && cpsr_mode != MODE_USR && cpsr_mode != MODE_SYS) begin
                                 logic [31:0] sp_v;
                                 sp_v = read_spsr(cpsr_mode);

@@ -153,13 +153,19 @@ module legv7_alu_shifter
     endfunction
 
     // Shared 33x33 -> 66-bit signed multiplier (covers MUL/MLA/MLS, UMULL/UMLAL, and SMULL/SMLAL in 4 DSP48s)
+    // Reuse the integer multiplier for signed top/bottom halfwords.
+    wire half_mul = uop.uclass==UOP_MUL && (uop.sub_op==3 || uop.sub_op==4);
+    wire [15:0] half_a = uop.imm32[0] ? rn_val[31:16] : rn_val[15:0];
+    wire [15:0] half_b = uop.imm32[1] ? rm_val[31:16] : rm_val[15:0];
+    wire [31:0] mul_a = half_mul ? {{16{half_a[15]}},half_a} : rn_val;
+    wire [31:0] mul_b = half_mul ? {{16{half_b[15]}},half_b} : rm_val;
     logic               mul_signed_ext;
     logic signed [32:0] mul_a_s33, mul_b_s33;
     logic signed [65:0] mul_p_s66;
 
     assign mul_signed_ext = ENABLE_MUL && (uop.uclass == UOP_MULL) && uop.is_signed;
-    assign mul_a_s33      = $signed({mul_signed_ext & rn_val[31], rn_val});
-    assign mul_b_s33      = $signed({mul_signed_ext & rm_val[31], rm_val});
+    assign mul_a_s33      = $signed({mul_signed_ext & mul_a[31], mul_a});
+    assign mul_b_s33      = $signed({mul_signed_ext & mul_b[31], mul_b});
     assign mul_p_s66      = ENABLE_MUL ? (mul_a_s33 * mul_b_s33) : 66'sd0;
 
     // 2. Main Combinational Execution
@@ -244,13 +250,18 @@ module legv7_alu_shifter
 
             UOP_MUL: begin
                 if (ENABLE_MUL) begin
-                    // sub_op: 0=MUL, 1=MLA (rn*rm + ra), 2=MLS (ra - rn*rm)
-                    if (uop.sub_op == 4'd1)
-                        res_out = mul_p_s66[31:0] + ra_val;
-                    else if (uop.sub_op == 4'd2)
-                        res_out = ra_val - mul_p_s66[31:0];
-                    else
-                        res_out = mul_p_s66[31:0];
+                    logic [31:0] product;
+                    product = mul_p_s66[31:0];
+                    case (uop.sub_op)
+                        1: res_out = product + ra_val;
+                        2: res_out = ra_val - product;
+                        4: begin // SMLAxy wraps and sets sticky Q on signed overflow.
+                            res_out = product + ra_val;
+                            if (product[31]==ra_val[31] && product[31]!=res_out[31])
+                                q_out = 1'b1;
+                        end
+                        default: res_out = product;
+                    endcase
                     if (uop.set_flags) begin
                         N = res_out[31];
                         Z = (res_out == 32'd0);

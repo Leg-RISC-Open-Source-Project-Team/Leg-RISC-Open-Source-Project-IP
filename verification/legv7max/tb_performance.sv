@@ -2,10 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 module tb_performance;
     import legv7_pkg::*;
+`ifdef BASE_MAX9
+    `define ENGINE dut.u_radix_max9
+    localparam int TAG_W=3;
+`else
+    `define ENGINE dut.engine
 `ifdef ULTRA
     localparam int TAG_W=6;
 `else
     localparam int TAG_W=5;
+`endif
 `endif
 
     logic clk = 1'b0, rst_n = 1'b0;
@@ -29,7 +35,11 @@ module tb_performance;
     logic [31:0] ram     [0:65535];
     logic [31:0] vec_ram [0:1023];
 
-`ifdef ULTRA
+`ifdef BASE_MAX9
+    assign pf_fills=0;
+    assign pf_uses=0;
+    radix_max9_core #(
+`elsif ULTRA
     radix_max9_ultra_core #(
 `else
     radix_max9_performance_core #(
@@ -43,11 +53,13 @@ module tb_performance;
 `ifdef ULTRA
         .ibus_rdata2(word2), .ibus_rdata3(word3),
 `endif
+`ifndef BASE_MAX9
         .rd_valid,.rd_ready,.rd_addr,.rd_id,.rd_rsp_valid,.rd_rsp_ready,.rd_rsp_id,.rd_rsp_data,
         .dbus_ready(1'b1), .snoop_valid(1'b0), .snoop_paddr(30'd0),
         .scu_inv_all(1'b0), .strex_ok(1'b1),
         .pf_req, .pf_addr, .pf_ready(pf_req && pf_addr[31:18]==14'h1000),
         .pf_data, .pf_fills, .pf_uses,
+`endif
         .clk(clk), .rst_n(rst_n), .ibus_paddr(ibus_paddr), .ibus_rdata0(ibus_rdata0), .ibus_rdata1(ibus_rdata1),
         .dbus_rpaddr(dbus_rpaddr), .dbus_req(dbus_req), .dbus_we(dbus_we), .dbus_be(dbus_be), .dbus_paddr(dbus_paddr),
         .dbus_wdata(dbus_wdata), .dbus_rdata(dbus_rdata), .ext_irq(ext_irq), .ext_fiq(ext_fiq), .dbg_pc(dbg_pc),
@@ -99,15 +111,15 @@ module tb_performance;
     always @(negedge clk) begin
         if (!rst_n) begin
             remaining=0; stalls=0; lfsr=16'hace1;
-            dut.engine.sim_wait=0;
-        end else if(dut.engine.sim_access) begin
-            if(!dut.engine.sim_wait) begin
+            `ENGINE.sim_wait=0;
+        end else if(`ENGINE.sim_access) begin
+            if(!`ENGINE.sim_wait) begin
                 remaining=latency<0 ? int'(lfsr[5:0]) : latency;
                 lfsr={lfsr[14:0],lfsr[15]^lfsr[13]^lfsr[12]^lfsr[10]};
             end
-            dut.engine.sim_wait=remaining>0;
+            `ENGINE.sim_wait=remaining>0;
             if(remaining>0) begin remaining--; stalls++; end
-        end else dut.engine.sim_wait=0;
+        end else `ENGINE.sim_wait=0;
     end
 
     int max_issued, max_rob, max_dispatch;
@@ -120,10 +132,10 @@ module tb_performance;
             peak_width = 0;
             last_count = 0;
         end else begin
-            if (dut.engine.dispatched_width>max_dispatch) max_dispatch=dut.engine.dispatched_width;
-            if (dut.engine.issued_width>max_issued) max_issued=dut.engine.issued_width;
-            if (dut.engine.rob_count>max_rob) max_rob=dut.engine.rob_count;
-            if (dut.engine.rob_count>(1<<TAG_W) || dut.engine.issued_width>6) $fatal(1,"issue/ROB overflow");
+            if (`ENGINE.dispatched_width>max_dispatch) max_dispatch=`ENGINE.dispatched_width;
+            if (`ENGINE.issued_width>max_issued) max_issued=`ENGINE.issued_width;
+            if (`ENGINE.rob_count>max_rob) max_rob=`ENGINE.rob_count;
+            if (`ENGINE.rob_count>(1<<TAG_W) || `ENGINE.issued_width>6) $fatal(1,"issue/ROB overflow");
             if (perf_instret-last_count > peak_width) peak_width = perf_instret-last_count;
             if (perf_instret>=32 && start_cycle<0) begin
                 start_cycle = perf_cycles;
@@ -143,11 +155,11 @@ module tb_performance;
         $fwrite(fd, "%0d],\"fpscr\":%0d,\"dual\":%0d}\n", s[31], {fnzcv, 28'd0}, dual);
     endtask
     task automatic sample(output logic [31:0] r [0:15], output logic [31:0] psr, output logic [31:0] s [0:31], output logic [3:0] fz);
-        for (int i = 0; i < 15; i++) r[i] = dut.engine.read_banked_gpr(i[3:0], dut.engine.cpsr_mode, dut.engine.cpsr_t, dut.engine.arch_pc);
-        r[15] = dut.engine.arch_pc;
-        psr   = dut.engine.dbg_cpsr;
-        for (int i = 0; i < 32; i++) s[i] = dut.engine.vfp_s[i];
-        fz = dut.engine.fpscr_nzcv;
+        for (int i = 0; i < 15; i++) r[i] = `ENGINE.read_banked_gpr(i[3:0], `ENGINE.cpsr_mode, `ENGINE.cpsr_t, `ENGINE.arch_pc);
+        r[15] = `ENGINE.arch_pc;
+        psr   = `ENGINE.dbg_cpsr;
+        for (int i = 0; i < 32; i++) s[i] = `ENGINE.vfp_s[i];
+        fz = `ENGINE.fpscr_nzcv;
     endtask
 
     task automatic run_one(input logic [31:0] halt_pc, input int max_steps);
@@ -168,10 +180,10 @@ module tb_performance;
         rst_n = 1'b0;
         repeat (3) @(posedge clk);
         #1 rst_n = 1'b1;
-        dut.engine.svc_sp = 32'h4002_0000;
+        `ENGINE.svc_sp = 32'h4002_0000;
         #1;
         step = 0; guard = 0;
-        prev_ir = dut.engine.perf_instret;
+        prev_ir = `ENGINE.perf_instret;
         sample(cur_r, cur_psr, cur_s, cur_f);
         rec(0, 32'hFFFF_FFFF, cur_r, cur_psr, cur_s, cur_f, 0);
         while (step < max_steps && cur_r[15] != halt_pc && guard < 200000) begin
@@ -182,52 +194,53 @@ module tb_performance;
                 logic [TAG_W-1:0] h0, h1;
                 for (int k=0;k<4;k++) begin
                     logic [TAG_W-1:0] idx;
-                    idx = dut.engine.rob_head + TAG_W'(k);
-                    packet_pc[k] = dut.engine.rob[idx].uop.pc;
-                    packet_rd[k] = dut.engine.rob[idx].uop.rd;
-                    packet_res[k] = dut.engine.rob[idx].res_lo;
+                    idx = `ENGINE.rob_head + TAG_W'(k);
+                    packet_pc[k] = `ENGINE.rob[idx].uop.pc;
+                    packet_rd[k] = `ENGINE.rob[idx].uop.rd;
+                    packet_res[k] = `ENGINE.rob[idx].res_lo;
                 end
-                h0 = dut.engine.rob_head;
-                h1 = dut.engine.rob_head + 3'd1;
-                pc0 = dut.engine.rob[h0].uop.pc;
-                pc1 = dut.engine.rob[h1].uop.pc;
-                for (int i = 0; i < 15; i++) mid_r[i] = dut.engine.read_banked_gpr(i[3:0], dut.engine.cpsr_mode, dut.engine.cpsr_t, dut.engine.arch_pc);
-                for (int i = 0; i < 32; i++) mid_s[i] = dut.engine.vfp_s[i];
-                mid_f = dut.engine.fpscr_nzcv;
-                if (dut.engine.rob_count > 4'd0 && dut.engine.rob[h0].busy && dut.engine.rob[h0].ready) begin
+                h0 = `ENGINE.rob_head;
+                h1 = `ENGINE.rob_head + 3'd1;
+                pc0 = `ENGINE.rob[h0].uop.pc;
+                pc1 = `ENGINE.rob[h1].uop.pc;
+                for (int i = 0; i < 15; i++) mid_r[i] = `ENGINE.read_banked_gpr(i[3:0], `ENGINE.cpsr_mode, `ENGINE.cpsr_t, `ENGINE.arch_pc);
+                for (int i = 0; i < 32; i++) mid_s[i] = `ENGINE.vfp_s[i];
+                mid_f = `ENGINE.fpscr_nzcv;
+                if (`ENGINE.rob_count > 4'd0 && `ENGINE.rob[h0].busy && `ENGINE.rob[h0].ready) begin
                     logic [3:0] m_nzcv; logic m_q, m_t; logic [7:0] m_it; logic [31:0] m_pc;
                     leg_uop_t hu0;
-                    hu0    = dut.engine.rob[h0].uop;
-                    m_nzcv = dut.engine.cpsr_nzcv; m_q = dut.engine.cpsr_q; m_t = dut.engine.cpsr_t;
-                    m_it   = (dut.engine.cpsr_t && it_is_active(dut.engine.cpsr_it) && hu0.uclass != UOP_IT) ? it_advance(dut.engine.cpsr_it) : dut.engine.cpsr_it;
-                    m_pc   = dut.engine.rob[h0].seq_pc;
-                    if (dut.engine.rob[h0].cond_pass) begin
+                    hu0    = `ENGINE.rob[h0].uop;
+                    m_nzcv = `ENGINE.cpsr_nzcv; m_q = `ENGINE.cpsr_q; m_t = `ENGINE.cpsr_t;
+                    m_it   = (`ENGINE.cpsr_t && it_is_active(`ENGINE.cpsr_it) && hu0.uclass != UOP_IT) ? it_advance(`ENGINE.cpsr_it) : `ENGINE.cpsr_it;
+                    m_pc   = `ENGINE.rob[h0].seq_pc;
+                    if (`ENGINE.rob[h0].cond_pass) begin
                         if (hu0.uclass == UOP_IT) m_it = hu0.sysm;
-                        if (hu0.rd_write && hu0.rd < 4'd15) mid_r[hu0.rd] = dut.engine.rob[h0].res_lo;
-                        if (hu0.uclass == UOP_MULL && hu0.ra < 4'd15) mid_r[hu0.ra] = dut.engine.rob[h0].res_hi;
-                        if (dut.engine.rob[h0].vfp_wr) mid_s[hu0.vfp_vd] = dut.engine.rob[h0].res_lo;
-                        if (dut.engine.rob[h0].fpscr_wr) mid_f = dut.engine.rob[h0].res_fpscr_nzcv;
-                        if (hu0.set_flags && !(hu0.rd_write && hu0.rd == 4'd15)) m_nzcv = dut.engine.rob[h0].res_nzcv;
-                        if (hu0.uclass == UOP_MISC) m_q = dut.engine.rob[h0].res_q;
+                        if (hu0.rd_write && hu0.rd < 4'd15) mid_r[hu0.rd] = `ENGINE.rob[h0].res_lo;
+                        if (hu0.uclass == UOP_MULL && hu0.ra < 4'd15) mid_r[hu0.ra] = `ENGINE.rob[h0].res_hi;
+                        if (`ENGINE.rob[h0].vfp_wr) mid_s[hu0.vfp_vd] = `ENGINE.rob[h0].res_lo;
+                        if (`ENGINE.rob[h0].fpscr_wr) mid_f = `ENGINE.rob[h0].res_fpscr_nzcv;
+                        if (hu0.set_flags && !(hu0.rd_write && hu0.rd == 4'd15)) m_nzcv = `ENGINE.rob[h0].res_nzcv;
+                        if (hu0.uclass==UOP_MISC || (hu0.uclass==UOP_MUL && hu0.sub_op==4))
+                            m_q |= `ENGINE.rob[h0].res_q;
                         if (hu0.uclass == UOP_BRANCH || hu0.uclass == UOP_BX) begin
-                            if (hu0.branch_link) mid_r[14] = dut.engine.rob[h0].res_lo;
-                            m_pc = dut.engine.rob[h0].target_pc; m_t = dut.engine.rob[h0].target_t;
-                        end else if (dut.engine.rob[h0].is_ctrl_redirect) begin
-                            m_pc = dut.engine.rob[h0].target_pc; m_t = dut.engine.rob[h0].target_t;
+                            if (hu0.branch_link) mid_r[14] = `ENGINE.rob[h0].res_lo;
+                            m_pc = `ENGINE.rob[h0].target_pc; m_t = `ENGINE.rob[h0].target_t;
+                        end else if (`ENGINE.rob[h0].is_ctrl_redirect) begin
+                            m_pc = `ENGINE.rob[h0].target_pc; m_t = `ENGINE.rob[h0].target_t;
                         end
                     end
                     mid_r[15] = m_pc;
-                    mid_psr   = {m_nzcv, m_q, m_it[1:0], 9'd0, m_it[7:2], 1'b0, dut.engine.cpsr_a, dut.engine.cpsr_i, dut.engine.cpsr_f, m_t, dut.engine.cpsr_mode};
+                    mid_psr   = {m_nzcv, m_q, m_it[1:0], 9'd0, m_it[7:2], 1'b0, `ENGINE.cpsr_a, `ENGINE.cpsr_i, `ENGINE.cpsr_f, m_t, `ENGINE.cpsr_mode};
                 end
             end
             @(posedge clk); #1;
             guard++;
             emitted = 1'b0;
-            if (dut.engine.perf_instret > prev_ir + 2) begin
+            if (`ENGINE.perf_instret > prev_ir + 2) begin
                 int width;
-                width = dut.engine.perf_instret-prev_ir;
+                width = `ENGINE.perf_instret-prev_ir;
                 if (width>4) $fatal(1,"retirement overflow");
-                prev_ir = dut.engine.perf_instret;
+                prev_ir = `ENGINE.perf_instret;
                 // Wide commit packets contain only unpredicated integer writes.
                 // Use the real architectural snapshot for the last instruction.
                 for (int k=0;k<width-1;k++) begin
@@ -240,25 +253,25 @@ module tb_performance;
                 step++;
                 rec(step,packet_pc[width-1],cur_r,cur_psr,cur_s,cur_f,width);
                 emitted=1; last_epc=packet_pc[width-1];
-            end else if (dut.engine.perf_instret == prev_ir + 32'd2) begin
-                prev_ir = dut.engine.perf_instret;
+            end else if (`ENGINE.perf_instret == prev_ir + 32'd2) begin
+                prev_ir = `ENGINE.perf_instret;
                 step++; rec(step, pc0, mid_r, mid_psr, mid_s, mid_f, 1);
                 if (mid_r[15] == halt_pc || pc1 == halt_pc) break;
                 step++; sample(cur_r, cur_psr, cur_s, cur_f); rec(step, pc1, cur_r, cur_psr, cur_s, cur_f, 2);
                 emitted = 1'b1; last_epc = pc1;
-            end else if (dut.engine.perf_instret == prev_ir + 32'd1) begin
-                prev_ir = dut.engine.perf_instret;
+            end else if (`ENGINE.perf_instret == prev_ir + 32'd1) begin
+                prev_ir = `ENGINE.perf_instret;
                 step++; sample(cur_r, cur_psr, cur_s, cur_f); rec(step, pc0, cur_r, cur_psr, cur_s, cur_f, 0);
                 emitted = 1'b1; last_epc = pc0;
             end
             if (emitted && cur_r[15] == last_epc) break;
         end
         $display("STALL %s %0d",g_outf,stalls);
-        $display("FRONT %s %0d %0d %0d %0d %0d",g_outf,dut.engine.branches,dut.engine.redirects,dut.engine.tagged_hits,pf_fills,pf_uses);
-        $display("PACKETS %s %0d %0d",g_outf,dut.engine.perf_quad_packets,dut.engine.perf_dispatch_packets);
+        $display("FRONT %s %0d %0d %0d %0d %0d",g_outf,`ENGINE.branches,`ENGINE.redirects,`ENGINE.tagged_hits,pf_fills,pf_uses);
+        $display("PACKETS %s %0d %0d",g_outf,`ENGINE.perf_quad_packets,`ENGINE.perf_dispatch_packets);
         $display("DISPATCH %s %0d",g_outf,max_dispatch);
-        $display("BACKEND %s %0d %0d %0d",g_outf,max_issued,max_rob,dut.engine.perf_ooo_execs);
-        $display("RESULT %s %0d %0d %0d %0d",g_outf,step,dut.engine.perf_cycles,window_cycles,peak_width);
+        $display("BACKEND %s %0d %0d %0d",g_outf,max_issued,max_rob,`ENGINE.perf_ooo_execs);
+        $display("RESULT %s %0d %0d %0d %0d",g_outf,step,`ENGINE.perf_cycles,window_cycles,peak_width);
         $fclose(fd);
         // Allow the last registered write to reach the memory array.
         @(posedge clk); #1;
@@ -290,44 +303,44 @@ module tb_performance;
         if(vector==12 || vector==16) begin
             ram['h1400]=(vector==16)?32'h40000c02:0;
             ram['h1000]=0;
-            dut.engine.cp15_ttbr0=32'h40004000;
-            dut.engine.cp15_dacr=3;
-            dut.engine.cp15_sctlr=1;
+            `ENGINE.cp15_ttbr0=32'h40004000;
+            `ENGINE.cp15_dacr=3;
+            `ENGINE.cp15_sctlr=1;
         end
-        if(vector==24) dut.engine.cpsr_i=0;
+        if(vector==24) `ENGINE.cpsr_i=0;
         rst_n=1;
         #1;
-        saved=dut.engine.pack_cpsr();
+        saved=`ENGINE.pack_cpsr();
         expect_lr=32'h40000000+4*pos+((vector==16)?8:4);
         if(vector==12) expect_lr=32'h40000004;
         cycles=0; peak=0;
-        while(dut.engine.arch_pc!=vector && cycles<1200) begin
+        while(`ENGINE.arch_pc!=vector && cycles<1200) begin
             @(negedge clk);
             cycles++;
-            if(dut.engine.cp15_sctlr[0] && pf_req) $fatal(1,"MMU speculative fetch");
-            if(dut.engine.rob_count>peak) peak=dut.engine.rob_count;
+            if(`ENGINE.cp15_sctlr[0] && pf_req) $fatal(1,"MMU speculative fetch");
+            if(`ENGINE.rob_count>peak) peak=`ENGINE.rob_count;
             if(vector==24 && !ext_irq && peak==(1<<TAG_W)) begin
                 ext_irq=1;
-                expect_lr=dut.engine.fetch_pc+4;
+                expect_lr=`ENGINE.fetch_pc+4;
             end
         end
         if(cycles>=1200 || (vector!=12 && peak!=(1<<TAG_W)))
-            $fatal(1,"vector=%0d peak=%0d PC=%h",vector,peak,dut.engine.arch_pc);
+            $fatal(1,"vector=%0d peak=%0d PC=%h",vector,peak,`ENGINE.arch_pc);
         case(vector)
-            4: begin lr=dut.engine.und_lr; psr=dut.engine.spsr_und; end
-            8: begin lr=dut.engine.svc_lr; psr=dut.engine.spsr_svc; end
-            24: begin lr=dut.engine.irq_lr; psr=dut.engine.spsr_irq; end
-            default: begin lr=dut.engine.abt_lr; psr=dut.engine.spsr_abt; end
+            4: begin lr=`ENGINE.und_lr; psr=`ENGINE.spsr_und; end
+            8: begin lr=`ENGINE.svc_lr; psr=`ENGINE.spsr_svc; end
+            24: begin lr=`ENGINE.irq_lr; psr=`ENGINE.spsr_irq; end
+            default: begin lr=`ENGINE.abt_lr; psr=`ENGINE.spsr_abt; end
         endcase
-        if(lr!==expect_lr || psr!==saved || dut.engine.rob_count!==0 ||
-           dut.engine.frat_v!==0 || dbg_r3!==0 || ram[0]!==32'he3a00101)
+        if(lr!==expect_lr || psr!==saved || `ENGINE.rob_count!==0 ||
+           `ENGINE.frat_v!==0 || dbg_r3!==0 || ram[0]!==32'he3a00101)
             $fatal(1,"vector=%0d LR=%h expected=%h SPSR=%h expected=%h",vector,lr,expect_lr,psr,saved);
-        if(vector==12 && (dut.engine.cp15_ifar!==32'h40000000 || dut.engine.cp15_ifsr!==5))
+        if(vector==12 && (`ENGINE.cp15_ifar!==32'h40000000 || `ENGINE.cp15_ifsr!==5))
             $fatal(1,"prefetch abort syndrome");
         if(vector==16 && (dbg_dfar!==0 || dbg_dfsr[3:0]!==5)) $fatal(1,"data abort syndrome");
-        for(int i=0;i<15;i++) if(dut.engine.rat_v[i]!==0) $fatal(1,"RAT");
-        for(int i=0;i<32;i++) if(dut.engine.vrat_v[i]!==0) $fatal(1,"VRAT");
-        for(int i=0;i<(1<<TAG_W);i++) if(dut.engine.rob[i].busy!==0) $fatal(1,"ROB");
+        for(int i=0;i<15;i++) if(`ENGINE.rat_v[i]!==0) $fatal(1,"RAT");
+        for(int i=0;i<32;i++) if(`ENGINE.vrat_v[i]!==0) $fatal(1,"VRAT");
+        for(int i=0;i<(1<<TAG_W);i++) if(`ENGINE.rob[i].busy!==0) $fatal(1,"ROB");
         $display("EXCEPTION PASS %0d %0d %0d",vector,slot,peak);
         ext_irq=0;
     endtask
@@ -350,7 +363,7 @@ module tb_performance;
         ram[10]=32'heafffffe;
         rst_n=1;
         cycles=0; prev_miss=0; prev_ret=0; lost=0; gaps=0; pending=0;
-        while(dut.engine.arch_pc!=32'h40000028 && cycles<100000) begin
+        while(`ENGINE.arch_pc!=32'h40000028 && cycles<100000) begin
             @(negedge clk);
             cycles++;
             if(pending!=0 && prev_ret!=perf_instret) begin
@@ -358,16 +371,16 @@ module tb_performance;
                 gaps++;
                 pending=0;
             end
-            if(dut.engine.redirects!=prev_miss) pending=cycles;
-            prev_miss=dut.engine.redirects;
+            if(`ENGINE.redirects!=prev_miss) pending=cycles;
+            prev_miss=`ENGINE.redirects;
             prev_ret=perf_instret;
         end
         if(cycles>=100000 || dbg_r1!==32'h9d2ab30a || dbg_r2!==32'd2123 ||
-           dut.engine.branches!=8192 || !gaps) $fatal(1,"stress cycles=%d state=%h ones=%d branches=%d",cycles,dbg_r1,dbg_r2,dut.engine.branches);
+           `ENGINE.branches!=8192 || !gaps) $fatal(1,"stress cycles=%d state=%h ones=%d branches=%d",cycles,dbg_r1,dbg_r2,`ENGINE.branches);
         $display("STRESS %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d",cycles,
-            dut.engine.branches,dut.engine.redirects,dut.engine.tagged_hits,
-            dut.engine.bank_hits[1],dut.engine.bank_hits[2],dut.engine.bank_hits[3],
-            dut.engine.bank_hits[4],lost,gaps);
+            `ENGINE.branches,`ENGINE.redirects,`ENGINE.tagged_hits,
+            `ENGINE.bank_hits[1],`ENGINE.bank_hits[2],`ENGINE.bank_hits[3],
+            `ENGINE.bank_hits[4],lost,gaps);
     endtask
 
     initial begin
@@ -382,6 +395,7 @@ module tb_performance;
         end
         $fclose(lf);
         latency=0;
+`ifndef BASE_MAX9
         branch_stress();
         for(int slot=1;slot<=3;slot++) begin
             exception_case(4,slot);
@@ -390,6 +404,7 @@ module tb_performance;
         end
         exception_case(12,0);
         exception_case(24,0);
+`endif
         $finish;
     end
 `endif

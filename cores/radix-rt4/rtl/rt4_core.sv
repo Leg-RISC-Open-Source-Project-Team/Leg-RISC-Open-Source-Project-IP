@@ -162,6 +162,7 @@ module rt4_core
     endfunction
 
     // Local Exclusive Monitor
+    logic [3:0] excl_access;
     logic        excl_armed;
     logic [31:2] excl_addr;
 
@@ -1019,6 +1020,7 @@ module rt4_core
                                         if (uop0.mem_excl) begin
                                             excl_armed <= 1'b1;
                                             excl_addr  <= ls_eff[31:2];
+                                            excl_access <= {ls_eff[1:0],uop0.mem_size};
                                         end
                                         f_rb = (dtcm_rdata_f >> (ls_eff[1:0] * 8)) & 8'hFF;
                                         f_rh = ls_eff[1] ? dtcm_rdata_f[31:16] : dtcm_rdata_f[15:0];
@@ -1044,14 +1046,18 @@ module rt4_core
                                         if (uop0.mem_wb)
                                             write_banked_gpr(uop0.rn, cpsr_mode, ls_wb);
                                         if (uop0.mem_excl) begin
-                                            if (excl_armed && excl_addr == ls_eff[31:2]) begin
+                                            excl_armed <= 0;
+                                            if (excl_armed && excl_addr == ls_eff[31:2] &&
+                                                excl_access == {ls_eff[1:0],uop0.mem_size}) begin
                                                 write_banked_gpr(uop0.rd, cpsr_mode, 32'd0);
-                                                excl_armed <= 1'b0;
                                                 dtcm_req   <= 1'b1;
                                                 dtcm_we    <= 1'b1;
-                                                dtcm_be    <= 4'b1111;
-                                                dtcm_addr  <= {ls_eff[31:2], 2'b00};
-                                                dtcm_wdata <= s0_ra;
+                                                dtcm_addr <= {ls_eff[31:2],2'b00};
+                                                case(uop0.mem_size)
+                                                    0: begin dtcm_be <= 4'b0001 << ls_eff[1:0]; dtcm_wdata <= {4{s0_ra[7:0]}}; end
+                                                    1: begin dtcm_be <= ls_eff[1] ? 4'hc : 4'h3; dtcm_wdata <= {2{s0_ra[15:0]}}; end
+                                                    default: begin dtcm_be <= 4'hf; dtcm_wdata <= s0_ra; end
+                                                endcase
                                             end else begin
                                                 write_banked_gpr(uop0.rd, cpsr_mode, 32'd1);
                                             end

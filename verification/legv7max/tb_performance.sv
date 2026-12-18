@@ -80,6 +80,22 @@ module tb_performance;
 
     // Exclude at least 32 warm-up instructions. Match the same
     // retirement phase at both boundaries. No loops or memory latency.
+    int latency, remaining, stalls;
+    logic [15:0] lfsr;
+    always @(negedge clk) begin
+        if (!rst_n) begin
+            remaining=0; stalls=0; lfsr=16'hace1;
+            dut.engine.sim_wait=0;
+        end else if(dut.engine.sim_access) begin
+            if(!dut.engine.sim_wait) begin
+                remaining=latency<0 ? int'(lfsr[5:0]) : latency;
+                lfsr={lfsr[14:0],lfsr[15]^lfsr[13]^lfsr[12]^lfsr[10]};
+            end
+            dut.engine.sim_wait=remaining>0;
+            if(remaining>0) begin remaining--; stalls++; end
+        end else dut.engine.sim_wait=0;
+    end
+
     int max_issued, max_rob, max_dispatch;
     int start_ir, start_cycle, window_cycles, peak_width, last_count;
     always @(negedge clk) begin
@@ -223,6 +239,7 @@ module tb_performance;
             end
             if (emitted && cur_r[15] == last_epc) break;
         end
+        $display("STALL %s %0d",g_outf,stalls);
         $display("FRONT %s %0d %0d %0d %0d %0d",g_outf,dut.engine.branches,dut.engine.redirects,dut.engine.tagged_hits,pf_fills,pf_uses);
         $display("PACKETS %s %0d %0d",g_outf,dut.engine.perf_quad_packets,dut.engine.perf_dispatch_packets);
         $display("DISPATCH %s %0d",g_outf,max_dispatch);
@@ -301,6 +318,44 @@ module tb_performance;
         ext_irq=0;
     endtask
 
+    task automatic branch_stress;
+        int cycles, prev_miss, prev_ret, lost, gaps, pending;
+        rst_n=0;
+        repeat(3) @(posedge clk);
+        #1;
+        ram[0]=32'he3a00a01; // mov r0,#4096
+        ram[1]=32'he3a01001; // seed
+        ram[2]=32'he0211681; // eor r1,r1,r1,lsl #13
+        ram[3]=32'he02118a1; // eor r1,r1,r1,lsr #17
+        ram[4]=32'he0211281; // eor r1,r1,r1,lsl #5
+        ram[5]=32'he3110001; // tst r1,#1
+        ram[6]=32'h0a000000; // beq +8
+        ram[7]=32'he2822001; // add r2,r2,#1
+        ram[8]=32'he2500001; // subs r0,r0,#1
+        ram[9]=32'h1afffff7; // bne word 2
+        ram[10]=32'heafffffe;
+        rst_n=1;
+        cycles=0; prev_miss=0; prev_ret=0; lost=0; gaps=0; pending=0;
+        while(dut.engine.arch_pc!=32'h40000028 && cycles<100000) begin
+            @(negedge clk);
+            cycles++;
+            if(pending!=0 && prev_ret!=perf_instret) begin
+                lost+=cycles-pending-1;
+                gaps++;
+                pending=0;
+            end
+            if(dut.engine.redirects!=prev_miss) pending=cycles;
+            prev_miss=dut.engine.redirects;
+            prev_ret=perf_instret;
+        end
+        if(cycles>=100000 || dbg_r1!==32'h9d2ab30a || dbg_r2!==32'd2123 ||
+           dut.engine.branches!=8192 || !gaps) $fatal(1,"stress cycles=%d state=%h ones=%d branches=%d",cycles,dbg_r1,dbg_r2,dut.engine.branches);
+        $display("STRESS %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d",cycles,
+            dut.engine.branches,dut.engine.redirects,dut.engine.tagged_hits,
+            dut.engine.bank_hits[1],dut.engine.bank_hits[2],dut.engine.bank_hits[3],
+            dut.engine.bank_hits[4],lost,gaps);
+    endtask
+
     initial begin
         string listf;
         int lf, maxs, n;
@@ -308,10 +363,12 @@ module tb_performance;
         if (!$value$plusargs("LIST=%s", listf)) listf = "cases.txt";
         lf = $fopen(listf, "r");
         while (!$feof(lf)) begin
-            n = $fscanf(lf, "%s %s %s %h %d\n", g_mhex, g_vhex, g_outf, halt, maxs);
-            if (n == 5) run_one(halt, maxs);
+            n = $fscanf(lf, "%s %s %s %h %d %d\n", g_mhex, g_vhex, g_outf, halt, maxs, latency);
+            if (n == 6) run_one(halt, maxs);
         end
         $fclose(lf);
+        latency=0;
+        branch_stress();
         for(int slot=1;slot<=3;slot++) begin
             exception_case(4,slot);
             exception_case(8,slot);

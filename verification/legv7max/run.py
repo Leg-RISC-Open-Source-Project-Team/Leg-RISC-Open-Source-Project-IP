@@ -47,12 +47,12 @@ def compile_rtl(core):
             if normalized!=body:
                 Path(path.name).write_text(normalized,encoding="utf-8")
                 files[i]=path.name
-        run("verilator","--binary","--timing","-j","2","--unroll-count","1024",
-            "-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
+        run(shutil.which("verilator-cli") or "verilator","--binary","--timing","-j","2","--unroll-count","1024",
+            "-DLEG_LSU_WAIT","-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
             "--Mdir","obj_"+core,"--top-module",bench,
             *(["-DULTRA"] if core=="ultra" else []),*files,"../"+bench+".sv")
         return
-    run("xvlog", "-sv", *flags, *files, "../"+bench+".sv")
+    run("xvlog", "-sv", "-d","LEG_LSU_WAIT", *flags, *files, "../"+bench+".sv")
     run("xelab", bench, "-s", core)
 
 # All cases start in ARM state. Terminate at a known address, never by prefix matching.
@@ -106,7 +106,15 @@ def simulate(core):
         for name,halt in manifest.items():
             if core=="plus":
                 print(name,end=" ",file=f)
-            print(name+".hex vec.hex",core+"_"+name+".rtl",hex(halt)[2:],4096,file=f)
+            args=[name+".hex vec.hex",core+"_"+name+".rtl",hex(halt)[2:],4096]
+            if core=="plus":
+                print(*args,file=f)
+            else:
+                print(*args,0,file=f)
+                if name=="memory":
+                    for delay in [10,30,60,-1]:
+                        args[1]=core+"_memory_"+str(delay)+".rtl"
+                        print(*args,delay,file=f)
     if os.getenv("LEG_SIM")=="verilator":
         bench="tb_plus" if core=="plus" else "tb_performance"
         with open(core+".log","w") as log:

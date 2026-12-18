@@ -433,6 +433,7 @@ module max9_core
     logic [3:0] use_alt[0:15];
     logic [95:0] path_hist;
     logic [31:0] branches, redirects, tagged_hits;
+    logic [31:0] bank_hits [1:4];
     function automatic lookup_t key_for(input logic [31:0] pc);
         lookup_t info;
         info='0;
@@ -1025,6 +1026,14 @@ module max9_core
     // 6. Main 2-Wide Superscalar Out-of-Order Sequential Pipeline
     // =========================================================================
     // Only a non-faulting memory operation at the ROB head may reserve a word.
+    // Verification can delay an eligible head access without freezing other pipes.
+`ifdef LEG_LSU_WAIT
+    logic sim_wait;
+    wire sim_access = mem_state==MEM_IDLE && rob_count!=0 && rob[rob_head].busy &&
+        !rob[rob_head].ready && !rob[rob_head].issued && rob[rob_head].rn_rdy &&
+        rob[rob_head].rm_rdy && rob[rob_head].ra_rdy && rob[rob_head].flg_rdy &&
+        (rob[rob_head].uop.uclass inside {UOP_LOAD,UOP_STORE});
+`endif
     wire hold_store = SMP && dbus_req && dbus_we && !dbus_ready;
     assign coherent_en = SMP && cp15_sctlr[2];
     assign excl_word = d_tlb_pa[31:2];
@@ -1060,6 +1069,7 @@ module max9_core
                 bp_btb_target[i] <= 0;
             end
             path_hist <= '0;
+            for (int bank=1;bank<=4;bank++) bank_hits[bank]<=0;
             branches<=0; redirects<=0; tagged_hits<=0;
             for(int i=0;i<16;i++) use_alt[i]<=7;
             for(int i=0;i<128;i++) begin
@@ -1394,6 +1404,11 @@ module max9_core
                                 rob[rob_head].cond_pass <= 1'b0;
                             end else if (hu.uclass == UOP_LOAD || hu.uclass == UOP_STORE ||
                                         (hu.uclass == UOP_VFP && (hu.vfp_op inside {VFP_LDR_32, VFP_STR_32}))) begin
+`ifdef LEG_LSU_WAIT
+                                if (sim_wait) begin
+                                    // Hold only the head access until the model accepts it.
+                                end else
+`endif
                                 if (!d_tlb_hit) begin
                                     ptw_for_ifetch <= 1'b0;
                                     ptw_va         <= head_ls_va;
@@ -1994,6 +2009,9 @@ module max9_core
                     b0=hu0.uclass==UOP_BRANCH && !he0.fault;
                     b1=num_retired>=2 && hu1.uclass==UOP_BRANCH;
                     branches<=branches+32'(b0)+32'(b1);
+                    for (int bank=1;bank<=4;bank++)
+                        bank_hits[bank]<=bank_hits[bank]+32'(b0 && he0.dir_key.provider_id==bank)
+                                                       +32'(b1 && he1.dir_key.provider_id==bank);
                     tagged_hits<=tagged_hits+32'(b0 && he0.dir_key.provider_id!=0)
                                 +32'(b1 && he1.dir_key.provider_id!=0);
                     redirects<=redirects+32'(b0 && he0.pred_pc!=(he0.cond_pass ? he0.target_pc : he0.seq_pc))

@@ -1,0 +1,26 @@
+{
+  "performance": {
+    "cycles": 27482,
+    "branches": 8192,
+    "redirects": 2016,
+    "tagged": 4080,
+    "history4": 705,
+    "history12": 3359,
+    "history36": 16,
+    "history96": 0,
+    "lost_cycles": 4030,
+    "completed_gaps": 2015
+  },
+  "ultra": {
+    "cycles": 27482,
+    "branches": 8192,
+    "redirects": 2016,
+    "tagged": 4080,
+    "history4": 705,
+    "history12": 3359,
+    "history36": 16,
+    "history96": 0,
+    "lost_cycles": 4030,
+    "completed_gaps": 2015
+  }
+}

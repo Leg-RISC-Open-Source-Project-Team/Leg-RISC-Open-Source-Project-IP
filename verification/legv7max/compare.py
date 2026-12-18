@@ -12,6 +12,7 @@ def read(path):
 
 def check(cases, selected=None):
     report = {}
+    stress = {}
     manifest = json.loads(Path("manifest.json").read_text())
     for core, width in (("performance", 2), ("plus", 1), ("ultra", 4)):
         if selected and core!=selected:
@@ -24,6 +25,12 @@ def check(cases, selected=None):
             passed={(int(v),int(s)) for v,s in re.findall(r"EXCEPTION PASS (\d+) (\d+)",log)}
             if expected!=passed:
                 raise AssertionError(f"{core} missing exceptions {expected-passed}")
+            fields=re.search(r"STRESS ((?:\d+ ){9}\d+)",log)
+            keys="cycles branches redirects tagged history4 history12 history36 history96 lost_cycles completed_gaps"
+            stats=dict(zip(keys.split(),map(int,fields[1].split())))
+            if not stats["tagged"] or stats["tagged"]!=sum(stats["history"+str(h)] for h in (4,12,36,96)):
+                raise AssertionError("TAGE provider accounting")
+            stress[core]=stats
         results = {}
         for name in cases:
             golden = read(name+".gold")
@@ -78,9 +85,21 @@ def check(cases, selected=None):
                     raise AssertionError("four-wide dispatch crossed a page")
                 if name=="ports" and width==4 and issue!=6:
                     raise AssertionError("Ultra six-way issue coverage missing")
+            if width>=2 and name=="memory":
+                metrics["wait_states"]={}
+                for delay in (10,30,60,-1):
+                    delayed=core+"_memory_"+str(delay)+".rtl"
+                    if read(delayed)!=actual or Path(delayed+".mem").read_bytes()!=Path(trace+".mem").read_bytes():
+                        raise AssertionError(delayed+" architectural drift")
+                    elapsed=int(re.search(r"RESULT "+re.escape(delayed)+r"\s+\d+ (\d+)",log)[1])
+                    stalls=int(re.search(r"STALL "+re.escape(delayed)+r"\s+(\d+)",log)[1])
+                    if elapsed!=cycles+stalls or stalls<=0 or (delay>0 and stalls!=96*delay):
+                        raise AssertionError(delayed+" wrong delay")
+                    metrics["wait_states"][str(delay)]={"cycles":elapsed,"stalls":stalls}
             results[name]=metrics
             print(core,name,metrics)
         report[core]=results
     if not report:
         raise ValueError(selected)
+    Path("stress.json").write_text(json.dumps(stress,indent=2)+"\n")
     Path("results.json").write_text(json.dumps(report,indent=2)+"\n")

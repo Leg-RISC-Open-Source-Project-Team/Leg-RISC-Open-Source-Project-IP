@@ -2,10 +2,31 @@
 
 [中](./RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) · [RTL](../rtl/radix_max0_plus_core.sv)
 
-面向小型顺序核。保留 A32、Thumb、MMU 和 VFP，去掉第二译码槽与第二整数 ALU。TLB 从 8 项缩至 4 项，数据缓存从 64 个字缩至 16 个字。尚未综合测量面积。
+## 微架构定位
 
-## 仿真结果
+面向高能效面积优先的 **Legv7Max** 单发射顺序核：复用 `radix_max0_perf_core` 并通过 `COMPACT=1, ENABLE_DUAL_ISSUE=0` 编译期关闭第二译码与第二整数执行槽。
 
-- QEMU Cortex-A9 · 3,034/3,034
-- 独立整数加法 · 1,024 / 1024 = **1.00 IPC**
-- [`make lockstep`](../../../verification/legv7max/README.md) · [JSON](../../../verification/legv7max/results.json)
+| 参数 | 配置 |
+| :--- | :--- |
+| 架构配置 | `Legv7Max`（A32 + T16/T32 Thumb-2 + VFPv3-D16 + VMSAv7 MMU） |
+| 发射 / 退休宽度 | 1 宽顺序发射与退休（峰值 `1.00 IPC`） |
+| TLB / L1 D$ | 4 项统一 TLB · 16 字写通式 L1 D$（支持 `LegSCU` 侦听） |
+| 综合状态 | 当前以 RTL 仿真与锁步验证为主，尚未做 FPGA 面积综合 |
+
+## 实测 IPC 与 QEMU 锁步（Vivado XSIM + QEMU Cortex-A9）
+
+全部 10 组、**3,034 / 3,034 条指令**逐条比对零差异通过（完整数据见 [results.json](../../../verification/legv7max/results.json)）：
+
+| 基准用例 | 指令数 | 周期数 | 实测 IPC | 最高退休宽 | 最高同拍发射 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `peak` | 1088 | 1088 | **1.00** (窗口 1.00) | 1 | 1 |
+| `chain` | 256 | 256 | **1.00** | 1 | 1 |
+| `ports` | 146 | 146 | **1.00** | 1 | 1 |
+| `fanout` | 226 | 226 | **1.00** | 1 | 1 |
+| `pattern` | 529 | 529 | **1.00** | 1 | 1 |
+| `branch` | 385 | 385 | **1.00** | 1 | 1 |
+| `memory` | 122 | 122 | **1.00** | 1 | 1 |
+| `multiply` | 130 | 130 | **1.00** | 1 | 1 |
+| `thumb` | 101 | 101 | **1.00** | 1 | 1 |
+| `vfp` | 51 | 51 | **1.00** | 1 | 1 |
+| **10 组综合** | **3034** | **3034** | **1.00** | — | — |

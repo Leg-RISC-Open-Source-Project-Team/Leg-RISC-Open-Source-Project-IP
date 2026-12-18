@@ -2,14 +2,31 @@
 
 [中](./RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) · [RTL](../rtl/radix_max9_ultra_core.sv)
 
-16 项 ROB，整数、分支与乘法／浮点分用 4 个深度为 6 的发射队列。访存按序从 ROB 队首发起。
+## 微架构规格
 
-128 位取指。额外两槽只接收符合条件的无条件 A32 整数指令。Thumb、跨页或启用原指令缓存时走双宽路径。第四整数槽与分支共享发射资源。最多发射 6 条，最多退休 4 条。
+面向高吞吐算力场景的 **Legv7Max** 四宽乱序旗舰核，复用 `cores/radix-max9/rtl/max9_core.sv`（`PERFORMANCE=1, ULTRA=1`）：
 
-TAGE 使用 4、12、36、96 位历史。预取端口每次接收 16 字节，向前查找四行，优先预测目标。仅向无副作用的指令存储器返回 `pf_ready`。
+| 参数 | 配置 |
+| :--- | :--- |
+| 架构配置 | `Legv7Max`（A32 + T16/T32 Thumb-2 + VFPv3-D16 + VMSAv7 MMU） |
+| 128-bit 四宽前端 | 同页合格无条件 A32 整数包支持 4 宽解码与退休；Thumb/复杂指令自动回落 2 宽 |
+| 预测与预取 | 紧凑 TAGE（4/12/36/96 位历史）· 8 × 16B 预测目标优先预取缓冲 |
+| 乱序后端 | 16 项 ROB · 4 组深度 6 发射队列 · **最高同拍 6 发射 / 4 宽退休**（独立加法峰值 `4.00 IPC`） |
 
-## 仿真结果
+## 实测 IPC 与 QEMU 锁步（Vivado XSIM + QEMU Cortex-A9）
 
-- QEMU Cortex-A9 · 3,034/3,034
-- 独立整数加法 · 1,024 / 256 = **4.00 IPC**
-- [`make lockstep`](../../../verification/legv7max/README.md) · [JSON](../../../verification/legv7max/results.json)
+全部 10 组、**3,034 / 3,034 条指令**逐条比对零差异通过（完整数据见 [results.json](../../../verification/legv7max/results.json)）：
+
+| 基准用例 | 指令数 | 周期数 | 实测 IPC | 最高退休宽 | 最高同拍发射 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `peak` | 1088 | 275 | **3.96** (窗口 4.00) | 4 | 4 |
+| `chain` | 256 | 258 | **0.99** | 1 | 1 |
+| `ports` | 146 | 85 | **1.72** | 4 | 6 |
+| `fanout` | 226 | 134 | **1.69** | 2 | 5 |
+| `pattern` | 529 | 309 | **1.71** | 2 | 3 |
+| `branch` | 385 | 199 | **1.93** | 2 | 2 |
+| `memory` | 122 | 219 | **0.56** | 2 | 2 |
+| `multiply` | 130 | 131 | **0.99** | 2 | 2 |
+| `thumb` | 101 | 126 | **0.80** | 2 | 3 |
+| `vfp` | 51 | 107 | **0.48** | 1 | 2 |
+| **10 组综合** | **3034** | **1843** | **1.65** | — | — |

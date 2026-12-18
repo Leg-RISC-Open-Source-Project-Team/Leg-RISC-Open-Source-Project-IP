@@ -1,6 +1,7 @@
 name: CI — Verilator Lint & Smoke Sim
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
   pull_request:
@@ -27,3 +28,32 @@ jobs:
 
       - name: LegSCU monitor regression
         run: make sim
+
+  processor:
+    name: Build and simulate ${{ matrix.cpu }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cpu:
+          - radix-embedded0
+          - radix-embedded0plus
+          - radix-embedded3
+          - radix-rt4
+          - radix-max0
+          - radix-max0-performance
+          - radix-max9
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build RTL and verify the store signature
+        env:
+          LEG_SIM: verilator
+          CPU: ${{ matrix.cpu }}
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install verilator==5.54.0
+          source .venv/bin/activate
+          python3 verification/legacy/smoke.py "$CPU"

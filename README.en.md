@@ -19,9 +19,10 @@ git clone https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Sou
 cd Leg-RISC-Open-Source-Project-IP
 make sim      # Verilator / LegSCU
 make lockstep # XSIM + QEMU / Legv7Max
+python3 verification/legacy/smoke.py radix-max9
 ```
 
-[Requirements and instruction traces](verification/legv7max/README.md)
+[Boot tests for seven cores](verification/legacy/) · [Requirements and instruction traces](verification/legv7max/README.md)
 
 ---
 

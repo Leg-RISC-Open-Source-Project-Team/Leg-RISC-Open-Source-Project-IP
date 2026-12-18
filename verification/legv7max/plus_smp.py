@@ -23,11 +23,12 @@ sources = [cores/"radix-embedded3/rtl"/("legv7_"+n+".sv") for n in ("pkg","alu_s
 sources += [cores/"radix-max0-performance/rtl"/("radix_max0_perf_"+n+".sv") for n in ("vfp","dual_decoder","core")]
 bench = "tb_radix_max0_perf_dual"
 tb = (soc/"tb"/(bench+".sv")).read_text(encoding="utf-8")
-# Leave the success block before the timeout check. Verilator may execute
-# more statements in the same time slot after $finish.
-assert tb.count("$finish;")==1 and tb.count("initial begin")==1
-tb=tb.replace("initial begin","initial begin : dual_test").replace(
-    "$finish;", "$finish; disable dual_test;")
+# Finish once, after the loop. Verilator can continue the current time
+# slot after $finish and otherwise also execute the unconditional timeout.
+timeout = '$fatal(1, "Dual-Core Radix-Max0Performance timed out");'
+assert tb.count("$finish;")==1 and tb.count(timeout)==1
+tb=tb.replace("initial begin","bit passed=0;\n    initial begin").replace(
+    "$finish;", "passed=1; break;").replace(timeout, "if (!passed) "+timeout+" else $finish;")
 Path("dual.sv").write_text(tb.replace("Radix-Max0Performance","Radix-Max0Plus")
     .replace("Restricted Dual-Decode + Partial Dual-Issue", "Single-Issue")
     .replace("Partial Dual-Issue IPC", "Single-Issue IPC"),encoding="utf-8")

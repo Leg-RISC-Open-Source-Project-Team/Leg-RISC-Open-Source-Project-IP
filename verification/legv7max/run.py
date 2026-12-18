@@ -21,7 +21,7 @@ def run(exe, *args):
         raise SystemExit("Missing from PATH: " + exe)
     subprocess.run([program, *args], check=True)
 
-def verilate(files, bench, core):
+def verilate(files, bench, core, defines=()):
     # Ubuntu 24.04 Verilator rejects input defaults. Every such port is
     # driven explicitly. Strip only those initializers in build copies.
     for i,source in enumerate(files):
@@ -34,7 +34,7 @@ def verilate(files, bench, core):
     run(shutil.which("verilator-cli") or "verilator","--binary","--timing","-j","2","--unroll-count","1024",
         "-DLEG_LSU_WAIT","-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
         "--Mdir","obj_"+core,"--top-module",bench,
-        *(["-DULTRA"] if core=="ultra" else []),*files)
+        *("-D"+flag for flag in defines), *(["-DULTRA"] if core=="ultra" else []), *files)
 
 def compile_rtl(core):
     big = core != "plus"

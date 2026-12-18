@@ -17,7 +17,8 @@ module radix_max0_perf_dual_decoder
 #(
     parameter int PATENT_EPOCH = 2026,
     parameter bit ALLOW_HW_DIV = 1'b1,
-    parameter bit ALLOW_VFP    = 1'b1
+    parameter bit ALLOW_VFP    = 1'b1,
+    parameter bit SECOND_SLOT  = 1'b1
 )(
     input  logic [31:0] ibus_rdata0,   // Word at {pc[31:2], 2'b00}
     input  logic [31:0] ibus_rdata1,   // Word at {pc[31:2], 2'b00} + 4
@@ -98,16 +99,18 @@ module radix_max0_perf_dual_decoder
         .uop   (a32_raw0)
     );
 
-    legv7_a32_decoder #(
-        .PATENT_EPOCH (PATENT_EPOCH),
-        .ALLOW_HW_DIV (ALLOW_HW_DIV),
-        .ALLOW_VFP    (ALLOW_VFP)
-    ) u_base_a32_1 (
-        .instr (ibus_rdata1),
-        .pc    (pc + 32'd4),
-        .cin   (cin),
-        .uop   (a32_raw1)
-    );
+    if (SECOND_SLOT) begin : gen_a32_second
+        legv7_a32_decoder #(
+            .PATENT_EPOCH (PATENT_EPOCH),
+            .ALLOW_HW_DIV (ALLOW_HW_DIV),
+            .ALLOW_VFP    (ALLOW_VFP)
+        ) u_base_a32_1 (
+            .instr (ibus_rdata1),
+            .pc    (pc + 32'd4),
+            .cin   (cin),
+            .uop   (a32_raw1)
+        );
+    end else assign a32_raw1 = '0;
 
     legv7_t32_decoder #(
         .PATENT_EPOCH (PATENT_EPOCH),
@@ -124,18 +127,20 @@ module radix_max0_perf_dual_decoder
 
     // Note: Dual-issue is disabled whenever cpsr_it != 0 or Slot 0 is UOP_IT,
     // so Slot 1's effective IT state during dual-issue eligibility is always 8'h00.
-    legv7_t32_decoder #(
-        .PATENT_EPOCH (PATENT_EPOCH),
-        .ALLOW_HW_DIV (ALLOW_HW_DIV),
-        .ALLOW_VFP    (ALLOW_VFP)
-    ) u_base_t32_1 (
-        .hw0      (t_hw0_s1),
-        .hw1      (t_hw1_s1),
-        .pc       (pc_slot1),
-        .it_state (8'h00),
-        .cin      (cin),
-        .uop      (t32_raw1)
-    );
+    if (SECOND_SLOT) begin : gen_t32_second
+        legv7_t32_decoder #(
+            .PATENT_EPOCH (PATENT_EPOCH),
+            .ALLOW_HW_DIV (ALLOW_HW_DIV),
+            .ALLOW_VFP    (ALLOW_VFP)
+        ) u_base_t32_1 (
+            .hw0      (t_hw0_s1),
+            .hw1      (t_hw1_s1),
+            .pc       (pc_slot1),
+            .it_state (8'h00),
+            .cin      (cin),
+            .uop      (t32_raw1)
+        );
+    end else assign t32_raw1 = '0;
 
     // -------------------------------------------------------------------------
     // 3. Shared VFPv3-D16 + Coprocessor Extension Helper (A32 & T32 CP10/CP11)
@@ -709,7 +714,7 @@ module radix_max0_perf_dual_decoder
         t32_uop1 = fixup_t32(t_hw0_s1, t_hw1_s1, t32_raw1);
 
         uop0 = cpsr_t ? t32_uop0 : a32_uop0;
-        uop1 = cpsr_t ? t32_uop1 : a32_uop1;
+        uop1 = SECOND_SLOT ? (cpsr_t ? t32_uop1 : a32_uop1) : '0;
     end
 
     // -------------------------------------------------------------------------

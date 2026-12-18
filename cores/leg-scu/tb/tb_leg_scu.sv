@@ -19,6 +19,7 @@ module tb_leg_scu;
     logic [31:0]      reg_rdata;
     logic [31:0]      perf_snoop_bcasts, perf_excl_commits, perf_excl_collisions;
 
+    logic [3:0] wr_pending = 0;
     leg_scu #(.NUM_CORES(4)) dut (.*);
 
     initial begin
@@ -70,6 +71,30 @@ module tb_leg_scu;
         core_excl_op[0] = 2'b10; core_excl_paddr[0] = 30'h0800_3000; #1;
         if (core_excl_strex_ok[0] !== 1'b0) $fatal(1, "Write snoop failed to invalidate peer LDREX");
         @(posedge clk); @(negedge clk); core_excl_op[0] = 2'b00;
+
+        // STREX must also fail on the exact cycle a conflicting write commits.
+        core_excl_op[0] = 2'b01;
+        @(posedge clk); @(negedge clk);
+        wr_valid = 4'b0010;
+        core_excl_op[0] = 2'b10;
+        #1;
+        if (core_excl_strex_ok[0] !== 0) $fatal(1, "Racing write lost");
+        @(posedge clk); @(negedge clk);
+        wr_valid = '0;
+        core_excl_op = '0;
+
+        // A store blocked by another writer is already in flight. A peer
+        // must retry STREX without forwarding or snooping the waiting store.
+        core_excl_op[0] = 2'b01;
+        @(posedge clk); @(negedge clk);
+        wr_pending = 4'b0010;
+        core_excl_op[0] = 2'b10;
+        #1;
+        if (core_excl_strex_ok[0] !== 0 || snoop_valid !== 0)
+            $fatal(1, "Waiting store mishandled");
+        @(posedge clk); @(negedge clk);
+        wr_pending = '0;
+        core_excl_op = '0;
 
         // 5. Test SCU_INV_ALL pulse
         reg_we = 1'b1; reg_addr = 8'h0C; reg_wdata = 32'd1; @(posedge clk);

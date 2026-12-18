@@ -1,0 +1,344 @@
+{
+  "performance": {
+    "peak": {
+      "steps": 1088,
+      "cycles": 547,
+      "observed_retire_width": 2,
+      "window_cycles": 512,
+      "window_ipc": 2.0,
+      "branches": 1,
+      "redirects": 1,
+      "tagged": 0,
+      "fills": 276,
+      "buffer_uses": 542,
+      "max_dispatch": 2,
+      "max_issue": 3,
+      "max_rob": 5,
+      "out_of_order": 0
+    },
+    "chain": {
+      "steps": 256,
+      "cycles": 258,
+      "observed_retire_width": 1,
+      "branches": 0,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 71,
+      "buffer_uses": 256,
+      "max_dispatch": 2,
+      "max_issue": 1,
+      "max_rob": 13,
+      "out_of_order": 0
+    },
+    "ports": {
+      "steps": 146,
+      "cycles": 102,
+      "observed_retire_width": 2,
+      "branches": 0,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 43,
+      "buffer_uses": 85,
+      "max_dispatch": 2,
+      "max_issue": 4,
+      "max_rob": 15,
+      "out_of_order": 8
+    },
+    "fanout": {
+      "steps": 226,
+      "cycles": 165,
+      "observed_retire_width": 2,
+      "branches": 32,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 63,
+      "buffer_uses": 133,
+      "max_dispatch": 2,
+      "max_issue": 4,
+      "max_rob": 15,
+      "out_of_order": 2
+    },
+    "pattern": {
+      "steps": 529,
+      "cycles": 309,
+      "observed_retire_width": 2,
+      "branches": 192,
+      "redirects": 7,
+      "tagged": 1,
+      "fills": 7,
+      "buffer_uses": 299,
+      "max_dispatch": 2,
+      "max_issue": 3,
+      "max_rob": 6,
+      "out_of_order": 5
+    },
+    "branch": {
+      "steps": 385,
+      "cycles": 199,
+      "observed_retire_width": 2,
+      "branches": 96,
+      "redirects": 2,
+      "tagged": 0,
+      "fills": 7,
+      "buffer_uses": 193,
+      "max_dispatch": 2,
+      "max_issue": 2,
+      "max_rob": 6,
+      "out_of_order": 0
+    },
+    "memory": {
+      "steps": 122,
+      "cycles": 219,
+      "observed_retire_width": 2,
+      "branches": 1,
+      "redirects": 1,
+      "tagged": 0,
+      "fills": 171,
+      "buffer_uses": 30,
+      "max_dispatch": 2,
+      "max_issue": 2,
+      "max_rob": 15,
+      "out_of_order": 4
+    },
+    "multiply": {
+      "steps": 130,
+      "cycles": 131,
+      "observed_retire_width": 2,
+      "branches": 0,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 39,
+      "buffer_uses": 70,
+      "max_dispatch": 2,
+      "max_issue": 2,
+      "max_rob": 15,
+      "out_of_order": 65
+    },
+    "thumb": {
+      "steps": 101,
+      "cycles": 126,
+      "observed_retire_width": 2,
+      "branches": 0,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 6,
+      "buffer_uses": 75,
+      "max_dispatch": 2,
+      "max_issue": 3,
+      "max_rob": 6,
+      "out_of_order": 0
+    },
+    "vfp": {
+      "steps": 51,
+      "cycles": 107,
+      "observed_retire_width": 1,
+      "branches": 1,
+      "redirects": 1,
+      "tagged": 0,
+      "fills": 20,
+      "buffer_uses": 54,
+      "max_dispatch": 2,
+      "max_issue": 2,
+      "max_rob": 15,
+      "out_of_order": 6
+    }
+  },
+  "plus": {
+    "peak": {
+      "steps": 1088,
+      "cycles": 1088,
+      "observed_retire_width": 1,
+      "window_cycles": 1024,
+      "window_ipc": 1.0
+    },
+    "chain": {
+      "steps": 256,
+      "cycles": 256,
+      "observed_retire_width": 1
+    },
+    "ports": {
+      "steps": 146,
+      "cycles": 146,
+      "observed_retire_width": 1
+    },
+    "fanout": {
+      "steps": 226,
+      "cycles": 226,
+      "observed_retire_width": 1
+    },
+    "pattern": {
+      "steps": 529,
+      "cycles": 529,
+      "observed_retire_width": 1
+    },
+    "branch": {
+      "steps": 385,
+      "cycles": 385,
+      "observed_retire_width": 1
+    },
+    "memory": {
+      "steps": 122,
+      "cycles": 122,
+      "observed_retire_width": 1
+    },
+    "multiply": {
+      "steps": 130,
+      "cycles": 130,
+      "observed_retire_width": 1
+    },
+    "thumb": {
+      "steps": 101,
+      "cycles": 101,
+      "observed_retire_width": 1
+    },
+    "vfp": {
+      "steps": 51,
+      "cycles": 51,
+      "observed_retire_width": 1
+    }
+  },
+  "ultra": {
+    "peak": {
+      "steps": 1088,
+      "cycles": 275,
+      "observed_retire_width": 4,
+      "window_cycles": 256,
+      "window_ipc": 4.0,
+      "branches": 0,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 274,
+      "buffer_uses": 273,
+      "max_dispatch": 4,
+      "max_issue": 4,
+      "max_rob": 11,
+      "out_of_order": 1
+    },
+    "chain": {
+      "steps": 256,
+      "cycles": 258,
+      "observed_retire_width": 1,
+      "branches": 0,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 71,
+      "buffer_uses": 257,
+      "max_dispatch": 4,
+      "max_issue": 1,
+      "max_rob": 13,
+      "out_of_order": 0
+    },
+    "ports": {
+      "steps": 146,
+      "cycles": 85,
+      "observed_retire_width": 4,
+      "branches": 0,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 42,
+      "buffer_uses": 68,
+      "max_dispatch": 4,
+      "max_issue": 6,
+      "max_rob": 15,
+      "out_of_order": 33
+    },
+    "fanout": {
+      "steps": 226,
+      "cycles": 134,
+      "observed_retire_width": 2,
+      "branches": 32,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 63,
+      "buffer_uses": 132,
+      "max_dispatch": 2,
+      "max_issue": 5,
+      "max_rob": 14,
+      "out_of_order": 1
+    },
+    "pattern": {
+      "steps": 529,
+      "cycles": 309,
+      "observed_retire_width": 2,
+      "branches": 192,
+      "redirects": 7,
+      "tagged": 1,
+      "fills": 7,
+      "buffer_uses": 299,
+      "max_dispatch": 2,
+      "max_issue": 3,
+      "max_rob": 6,
+      "out_of_order": 5
+    },
+    "branch": {
+      "steps": 385,
+      "cycles": 199,
+      "observed_retire_width": 2,
+      "branches": 96,
+      "redirects": 2,
+      "tagged": 0,
+      "fills": 7,
+      "buffer_uses": 193,
+      "max_dispatch": 2,
+      "max_issue": 2,
+      "max_rob": 6,
+      "out_of_order": 0
+    },
+    "memory": {
+      "steps": 122,
+      "cycles": 219,
+      "observed_retire_width": 2,
+      "branches": 1,
+      "redirects": 1,
+      "tagged": 0,
+      "fills": 171,
+      "buffer_uses": 30,
+      "max_dispatch": 2,
+      "max_issue": 2,
+      "max_rob": 15,
+      "out_of_order": 4
+    },
+    "multiply": {
+      "steps": 130,
+      "cycles": 131,
+      "observed_retire_width": 2,
+      "branches": 0,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 39,
+      "buffer_uses": 70,
+      "max_dispatch": 2,
+      "max_issue": 2,
+      "max_rob": 15,
+      "out_of_order": 64
+    },
+    "thumb": {
+      "steps": 101,
+      "cycles": 126,
+      "observed_retire_width": 2,
+      "branches": 0,
+      "redirects": 0,
+      "tagged": 0,
+      "fills": 6,
+      "buffer_uses": 75,
+      "max_dispatch": 2,
+      "max_issue": 3,
+      "max_rob": 6,
+      "out_of_order": 0
+    },
+    "vfp": {
+      "steps": 51,
+      "cycles": 107,
+      "observed_retire_width": 1,
+      "branches": 1,
+      "redirects": 1,
+      "tagged": 0,
+      "fills": 20,
+      "buffer_uses": 54,
+      "max_dispatch": 2,
+      "max_issue": 2,
+      "max_rob": 15,
+      "out_of_order": 6
+    }
+  }
+}

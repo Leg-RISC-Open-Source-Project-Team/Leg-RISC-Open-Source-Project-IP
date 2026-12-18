@@ -35,7 +35,8 @@ module radix_max0_perf_core
     parameter logic [31:0] PERIPHBASE   = 32'h1F00_0000,
     parameter bit          ENABLE_VFP        = 1'b1,
     parameter bit          ALLOW_HW_DIV      = 1'b1,
-    parameter bit          ENABLE_DUAL_ISSUE = 1'b1
+    parameter bit          ENABLE_DUAL_ISSUE = 1'b1,
+    parameter bit          COMPACT = 1'b0
 )(
     input  logic        clk,
     input  logic        rst_n,
@@ -268,8 +269,10 @@ module radix_max0_perf_core
     // -------------------------------------------------------------------------
     // 2. 8-Entry ASID-Tagged Unified VMSAv7 TLB & 64-Line Write-Through L1 D$
     // -------------------------------------------------------------------------
-    localparam int TLB_ENTRIES  = 8;
-    localparam int DCACHE_LINES = 64;
+    localparam int TLB_ENTRIES  = COMPACT ? 4 : 8;
+    localparam int DC_BITS = COMPACT ? 4 : 6;
+    initial if (COMPACT && ENABLE_DUAL_ISSUE) $fatal(1, "Compact core requires single issue");
+    localparam int DCACHE_LINES = 1 << DC_BITS;
 
     logic        tlb_valid   [0:TLB_ENTRIES-1];
     logic        tlb_is_sec  [0:TLB_ENTRIES-1]; // 1 = 1MB Section, 0 = 4KB Small Page
@@ -281,10 +284,10 @@ module radix_max0_perf_core
     logic [2:0]  tlb_ap      [0:TLB_ENTRIES-1];
     logic        tlb_xn      [0:TLB_ENTRIES-1];
     logic        tlb_c_bit   [0:TLB_ENTRIES-1];
-    logic [2:0]  tlb_repl_ptr;
+    logic [$clog2(TLB_ENTRIES)-1:0] tlb_repl_ptr;
 
     logic        dcache_valid [0:DCACHE_LINES-1];
-    logic [23:0] dcache_tag   [0:DCACHE_LINES-1]; // paddr[31:8] (64 word lines: paddr[7:2])
+    logic [29-DC_BITS:0] dcache_tag   [0:DCACHE_LINES-1];
     logic [31:0] dcache_data  [0:DCACHE_LINES-1];
 
     // VMSAv7 TTBR0 / TTBR1 Split Address Calculation (ARMv7-A B3.5.4)
@@ -403,7 +406,8 @@ module radix_max0_perf_core
     radix_max0_perf_dual_decoder #(
         .PATENT_EPOCH (PATENT_EPOCH),
         .ALLOW_HW_DIV (ALLOW_HW_DIV),
-        .ALLOW_VFP    (ENABLE_VFP)
+        .ALLOW_VFP    (ENABLE_VFP),
+        .SECOND_SLOT  (!COMPACT)
     ) u_dual_dec (
         .ibus_rdata0    (ibus_rdata0),
         .ibus_rdata1    (ibus_rdata1),
@@ -587,22 +591,29 @@ module radix_max0_perf_core
                               (uop1.uclass == UOP_MOVT && uop1.rd == uop0.rd) &&
                               cond0_pass && cond1_pass;
 
-    legv7_alu_shifter #(
-        .ENABLE_MUL  (1'b0),
-        .ENABLE_DIV  (1'b0),
-        .ENABLE_QALU (1'b0)
-    ) u_alu1 (
-        .uop        (uop1),
-        .rn_val     (s1_rn),
-        .rm_val     (s1_rm),
-        .ra_val     (s1_ra),
-        .nzcv_in    (s0_post_nzcv),
-        .q_in       (s0_post_q),
-        .res_out    (alu1_raw_res),
-        .res_hi_out (alu1_raw_hi),
-        .nzcv_out   (s1_alu_nzcv),
-        .q_out      (s1_alu_q)
-    );
+    if (!COMPACT) begin : gen_second_alu
+        legv7_alu_shifter #(
+            .ENABLE_MUL  (1'b0),
+            .ENABLE_DIV  (1'b0),
+            .ENABLE_QALU (1'b0)
+        ) u_alu1 (
+            .uop        (uop1),
+            .rn_val     (s1_rn),
+            .rm_val     (s1_rm),
+            .ra_val     (s1_ra),
+            .nzcv_in    (s0_post_nzcv),
+            .q_in       (s0_post_q),
+            .res_out    (alu1_raw_res),
+            .res_hi_out (alu1_raw_hi),
+            .nzcv_out   (s1_alu_nzcv),
+            .q_out      (s1_alu_q)
+        );
+    end else begin
+        assign alu1_raw_res = 0;
+        assign alu1_raw_hi = 0;
+        assign s1_alu_nzcv = 0;
+        assign s1_alu_q = 0;
+    end
 
     always_comb begin
         if (movw_movt_fusion)
@@ -808,14 +819,15 @@ module radix_max0_perf_core
     assign s1_align_fault = s1_unaligned && (!cp15_sctlr[0] || cp15_sctlr[1]);
 
     // Coherent L1 D-Cache Lookup + Pending Store-Buffer Forwarding
-    logic [5:0]  dc_idx;
-    logic [23:0] dc_tag;
+    logic [DC_BITS-1:0]  dc_idx;
+    logic [29-DC_BITS:0] dc_tag;
     logic        dc_hit;
     logic [31:0] dbus_rdata_fwd;
 
-    assign dc_idx = dmmu_paddr[7:2];
-    assign dc_tag = dmmu_paddr[31:8];
-    assign dc_hit = dmmu_cache && dcache_valid[dc_idx] && (dcache_tag[dc_idx] == dc_tag);
+    assign dc_idx = dmmu_paddr[DC_BITS+1:2];
+    assign dc_tag = dmmu_paddr[31:DC_BITS+2];
+    assign dc_hit = dmmu_cache && !scu_inv_all &&
+                    !(snoop_valid && snoop_paddr == dmmu_paddr[31:2]) && dcache_valid[dc_idx] && (dcache_tag[dc_idx] == dc_tag);
 
     // Core Execution & Hardware PTW FSM
     typedef enum logic [3:0] {
@@ -1166,11 +1178,11 @@ module radix_max0_perf_core
                 tlb_xn[i]     <= 1'b0;
                 tlb_c_bit[i]  <= 1'b0;
             end
-            tlb_repl_ptr <= 3'd0;
+            tlb_repl_ptr <= '0;
 
             for (int i = 0; i < DCACHE_LINES; i++) begin
                 dcache_valid[i] <= 1'b0;
-                dcache_tag[i]   <= 24'd0;
+                dcache_tag[i]   <= '0;
                 dcache_data[i]  <= 32'd0;
             end
 
@@ -1243,10 +1255,10 @@ module radix_max0_perf_core
             if (scu_inv_all) begin
                 for (int i = 0; i < DCACHE_LINES; i++) dcache_valid[i] <= 1'b0;
             end else if (snoop_valid && smp_coherent_en) begin
-                logic [5:0]  sn_idx;
-                logic [23:0] sn_tag;
-                sn_idx = snoop_paddr[7:2];
-                sn_tag = snoop_paddr[31:8];
+                logic [DC_BITS-1:0]  sn_idx;
+                logic [29-DC_BITS:0] sn_tag;
+                sn_idx = snoop_paddr[DC_BITS+1:2];
+                sn_tag = snoop_paddr[31:DC_BITS+2];
                 if (dcache_valid[sn_idx] && dcache_tag[sn_idx] == sn_tag) begin
                     dcache_valid[sn_idx] <= 1'b0;
                     perf_snoop_inv       <= perf_snoop_inv + 32'd1;
@@ -1944,7 +1956,7 @@ module radix_max0_perf_core
                                                 case ({uop0.cp_crn, uop0.cp_crm, uop0.cp_opc2})
                                                     {4'd0,  4'd0,  3'd0}: cp_v = 32'h4C0F_C075; // Radix-Max0Performance Cortex-A7-Class MIDR!
                                                     {4'd0,  4'd0,  3'd1}: cp_v = 32'h8444_8004; // CTR
-                                                    {4'd0,  4'd0,  3'd5}: cp_v = {1'b1, 21'd0, 2'(NUM_CORES-1), 6'd0, 2'(CORE_ID)}; // MPIDR
+                                                    {4'd0,  4'd0,  3'd5}: cp_v = {1'b1, 21'd0, 2'(NUM_CORES-1), 5'd0, 3'(CORE_ID)}; // MPIDR
                                                     {4'd0,  4'd1,  3'd0}: cp_v = 32'h0000_0031; // ID_PFR0
                                                     {4'd0,  4'd1,  3'd1}: cp_v = 32'h0000_0011; // ID_PFR1
                                                     {4'd0,  4'd1,  3'd4}: cp_v = 32'h0010_0103; // ID_MMFR0
@@ -2259,8 +2271,8 @@ module radix_max0_perf_core
                                     dbus_req   <= 1'b1; dbus_we <= 1'b1; dbus_be <= 4'b1111;
                                     dbus_paddr <= {m_pa[31:2], 2'b00};
                                     dbus_wdata <= wd;
-                                    if (dcache_valid[m_pa[7:2]] && dcache_tag[m_pa[7:2]] == m_pa[31:8])
-                                        dcache_data[m_pa[7:2]] <= wd;
+                                    if (dcache_valid[m_pa[DC_BITS+1:2]] && dcache_tag[m_pa[DC_BITS+1:2]] == m_pa[31:DC_BITS+2])
+                                        dcache_data[m_pa[DC_BITS+1:2]] <= wd;
                                     multi_cnt <= multi_cnt + 7'd1;
                                 end
                             end else if (multi_kind == 2'b10) begin
@@ -2274,8 +2286,8 @@ module radix_max0_perf_core
                                     dbus_req   <= 1'b1; dbus_we <= 1'b1; dbus_be <= 4'b1111;
                                     dbus_paddr <= {m_pa[31:2], 2'b00};
                                     dbus_wdata <= vfp_s[multi_vreg];
-                                    if (dcache_valid[m_pa[7:2]] && dcache_tag[m_pa[7:2]] == m_pa[31:8])
-                                        dcache_data[m_pa[7:2]] <= vfp_s[multi_vreg];
+                                    if (dcache_valid[m_pa[DC_BITS+1:2]] && dcache_tag[m_pa[DC_BITS+1:2]] == m_pa[31:DC_BITS+2])
+                                        dcache_data[m_pa[DC_BITS+1:2]] <= vfp_s[multi_vreg];
                                     multi_vreg <= multi_vreg + 5'd1;
                                     multi_cnt  <= multi_cnt - 7'd1;
                                 end
@@ -2300,8 +2312,8 @@ module radix_max0_perf_core
                                     dbus_req   <= 1'b1; dbus_we <= 1'b1; dbus_be <= 4'b1111;
                                     dbus_paddr <= {m_pa[31:2], 2'b00};
                                     dbus_wdata <= wd;
-                                    if (dcache_valid[m_pa[7:2]] && dcache_tag[m_pa[7:2]] == m_pa[31:8])
-                                        dcache_data[m_pa[7:2]] <= wd;
+                                    if (dcache_valid[m_pa[DC_BITS+1:2]] && dcache_tag[m_pa[DC_BITS+1:2]] == m_pa[31:DC_BITS+2])
+                                        dcache_data[m_pa[DC_BITS+1:2]] <= wd;
                                 end
                             end
                         end
@@ -2395,8 +2407,8 @@ module radix_max0_perf_core
                                 dbus_we    <= 1'b1;
                                 dbus_be    <= 4'b1111;
                                 dbus_wdata <= cur_wd;
-                                if (dcache_valid[d_pa[7:2]] && dcache_tag[d_pa[7:2]] == d_pa[31:8])
-                                    dcache_data[d_pa[7:2]] <= cur_wd;
+                                if (dcache_valid[d_pa[DC_BITS+1:2]] && dcache_tag[d_pa[DC_BITS+1:2]] == d_pa[31:DC_BITS+2])
+                                    dcache_data[d_pa[DC_BITS+1:2]] <= cur_wd;
                                 dual_step <= 1'b1;
                                 if (dual_step) begin
                                     dbg_retire_cnt <= 2'd1;
@@ -2483,9 +2495,9 @@ module radix_max0_perf_core
                             dbus_be    <= be1;
                             dbus_paddr <= {u_pa[31:2], 2'b00};
                             dbus_wdata <= wd1;
-                            if (dcache_valid[u_pa[7:2]] && dcache_tag[u_pa[7:2]] == u_pa[31:8]) begin
+                            if (dcache_valid[u_pa[DC_BITS+1:2]] && dcache_tag[u_pa[DC_BITS+1:2]] == u_pa[31:DC_BITS+2]) begin
                                 for (int b = 0; b < 4; b++)
-                                    if (be1[b]) dcache_data[u_pa[7:2]][8*b +: 8] <= wd1[8*b +: 8];
+                                    if (be1[b]) dcache_data[u_pa[DC_BITS+1:2]][8*b +: 8] <= wd1[8*b +: 8];
                             end
                             dbg_retire_cnt <= 2'd1;
                             dbg_exec_pc0   <= exec_pc_Hold;
@@ -2533,7 +2545,7 @@ module radix_max0_perf_core
                             tlb_ap[tlb_repl_ptr]     <= {dbus_rdata_fwd[15], dbus_rdata_fwd[11:10]};
                             tlb_xn[tlb_repl_ptr]     <= dbus_rdata_fwd[4];
                             tlb_c_bit[tlb_repl_ptr]  <= dbus_rdata_fwd[3];
-                            tlb_repl_ptr             <= tlb_repl_ptr + 3'd1;
+                            tlb_repl_ptr             <= tlb_repl_ptr + 1'b1;
                             state                    <= ptw_ret_multi ? ST_MULTI_STEP :
                                                         (ptw_ret_dual ? ST_DUAL_STEP :
                                                         (ptw_ret_una  ? ST_UNALIGN   : ST_RUN));
@@ -2584,7 +2596,7 @@ module radix_max0_perf_core
                             tlb_ap[tlb_repl_ptr]     <= {dbus_rdata_fwd[9], dbus_rdata_fwd[5:4]};
                             tlb_xn[tlb_repl_ptr]     <= dbus_rdata_fwd[1] ? dbus_rdata_fwd[0] : dbus_rdata_fwd[15];
                             tlb_c_bit[tlb_repl_ptr]  <= dbus_rdata_fwd[3];
-                            tlb_repl_ptr             <= tlb_repl_ptr + 3'd1;
+                            tlb_repl_ptr             <= tlb_repl_ptr + 1'b1;
                             state                    <= ptw_ret_multi ? ST_MULTI_STEP :
                                                         (ptw_ret_dual ? ST_DUAL_STEP :
                                                         (ptw_ret_una  ? ST_UNALIGN   : ST_RUN));

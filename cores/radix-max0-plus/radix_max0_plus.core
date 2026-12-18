@@ -1,0 +1,19 @@
+CAPI=2:
+name: leg:ip:radix_max0_plus:1.0.0
+filesets:
+  rtl:
+    files:
+      - ../radix-embedded3/rtl/legv7_pkg.sv
+      - ../radix-embedded3/rtl/legv7_alu_shifter.sv
+      - ../radix-embedded3/rtl/legv7_a32_decoder.sv
+      - ../radix-embedded3/rtl/legv7_t32_decoder.sv
+      - ../leg-scu/rtl/leg_scu.sv
+      - ../radix-max0-performance/rtl/radix_max0_perf_vfp.sv
+      - ../radix-max0-performance/rtl/radix_max0_perf_dual_decoder.sv
+      - ../radix-max0-performance/rtl/radix_max0_perf_core.sv
+      - rtl/radix_max0_plus_core.sv
+    file_type: systemVerilogSource
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: radix_max0_plus_core

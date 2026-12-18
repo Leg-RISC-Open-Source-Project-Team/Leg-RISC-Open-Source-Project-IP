@@ -1,0 +1,18 @@
+CAPI=2:
+name: leg:ip:radix_max9_performance:1.0.0
+filesets:
+  rtl:
+    files:
+      - ../radix-max9/rtl/legv7_pkg.sv
+      - ../radix-max9/rtl/legv7_alu_shifter.sv
+      - ../radix-max9/rtl/legv7_a32_decoder.sv
+      - ../radix-max9/rtl/legv7_t32_decoder.sv
+      - ../radix-max9/rtl/legv7_vfp_unit.sv
+      - ../radix-max9/rtl/max9_core.sv
+      - ../radix-max9/rtl/radix_max9_core.sv
+      - rtl/radix_max9_performance_core.sv
+    file_type: systemVerilogSource
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: radix_max9_performance_core

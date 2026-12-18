@@ -1,0 +1,103 @@
+"""Build the shared ISA workloads, collect QEMU RSP states and compare XSIM."""
+import json
+import os
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+import qemu_rsp
+
+root = Path(__file__).resolve().parent
+build = root / "build"
+build.mkdir(exist_ok=True)
+os.chdir(build)
+
+def run(exe, *args):
+    program = shutil.which(exe)
+    if not program:
+        raise SystemExit("Missing from PATH: " + exe)
+    subprocess.run([program, *args], check=True)
+
+def compile_rtl(core):
+    big = core != "plus"
+    cpu = "radix-max9" if big else "radix-max0-performance"
+    shared = cpu if big else "radix-embedded3"
+    base = "../../../cores/"
+    files = [base+shared+"/rtl/legv7_"+n+".sv" for n in ("pkg","alu_shifter","a32_decoder","t32_decoder")]
+    modules = ["legv7_vfp_unit","max9_core"] if big else [
+        "radix_max0_perf_vfp","radix_max0_perf_dual_decoder","radix_max0_perf_core"]
+    files.extend(base+cpu+"/rtl/"+n+".sv" for n in modules)
+    top = "radix-max9-performance" if big else "radix-max0-plus"
+    if core=="ultra":
+        top = "radix-max9-ultra"
+    files.append(base+top+"/rtl/"+top.replace("-","_")+"_core.sv")
+    bench = "tb_performance" if big else "tb_plus"
+    flags = ["-d","ULTRA"] if core=="ultra" else []
+    run("xvlog", "-sv", *flags, *files, "../"+bench+".sv")
+    run("xelab", bench, "-s", core)
+
+# All cases start in ARM state. Terminate at a known address, never by prefix matching.
+cases = {
+    "peak": ".rept 136\n" + "".join(f"add r{i},r{i},#{i+1}\n" for i in range(8)) + ".endr",
+    "chain": ".rept 256\nadd r0,r0,#1\n.endr",
+    # The multiply holds the head while the younger ALUs wait for r7.
+    # Four ALUs, a second multiply and the head load can then fire together.
+    "ports": "mov r1,#7\nmov r2,#11\n.rept 16\nmul r0,r1,r2\nldr r6,[sp,#-4]\nadd r7,r0,#1\nadd r8,r7,#2\nadd r9,r7,#3\nadd r10,r7,#4\nadd r11,r7,#5\nmul r5,r7,r2\nadd r1,r1,#2\n.endr",
+    "fanout": "mov r1,#7\nmov r2,#11\n.rept 32\nmuls r0,r1,r2\nadd r3,r0,#1\nadd r4,r0,#2\nmul r5,r0,r2\nbeq 1f\nadd r1,r1,#1\n1: nop\n.endr",
+    "pattern": "mov r0,#96\n1: tst r0,#1\nbeq 2f\nadd r2,r2,#1\n2: add r3,r3,#1\nsubs r0,r0,#1\nbne 1b",
+    "branch": "mov r0,#96\n1: add r1,r1,r0\neor r2,r2,r1\nsubs r0,r0,#1\nbne 1b",
+    "memory": "sub r3,sp,#64\nmov r2,#43\n.rept 24\nstr r2,[r3]\nldr r4,[r3]\nadd r2,r4,#7\nstrb r2,[r3,#1]\nldrh r5,[r3]\n.endr",
+    "multiply": "mov r1,#3\nmov r2,#17\n.rept 32\nmul r3,r1,r2\nadd r7,r7,#1\nadd r8,r8,#3\neor r1,r3,r8\n.endr",
+    "thumb": "adr r0,1f\nadd r0,r0,#1\nbx r0\n.thumb\n1: movs r2,#24\n2: adds r3,#1\neor.w r4,r4,r3\nsubs r2,#1\nbne 2b\nnop",
+    "vfp": "mov r0,#0x3f800000\nvmov s0,r0\nvmov s1,r0\n.rept 24\nvadd.f32 s1,s1,s0\nvmov r2,s1\n.endr",
+}
+
+def golden():
+    Path("vec.hex").write_text("00000000\n")
+    manifest = {}
+    for name, body in cases.items():
+        Path("test.S").write_text(".syntax unified\n.arm\n.global _start\n_start:\n"+body+"\nhalt: b halt\n")
+        run("arm-none-eabi-gcc","-nostdlib","-mcpu=cortex-a9","-mfpu=vfpv3-d16",
+            "-Wl,-Ttext=0x40000000","test.S","-o",name+".elf")
+        run("arm-none-eabi-objcopy","-O","binary",name+".elf","test.bin")
+        binary = Path("test.bin").read_bytes()
+        with open(name+".hex","w") as f:
+            for word, in struct.iter_unpack("<I",binary+b"\0"*(-len(binary)%4)):
+                print("%08x"%word,file=f)
+        nm = subprocess.check_output(["arm-none-eabi-nm",name+".elf"],text=True)
+        halt = int(re.search(r"^(\w+) [tT] halt$",nm,re.M)[1],16)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1",0))
+            port = sock.getsockname()[1]
+        trace = qemu_rsp.collect("max9",name+".elf",halt,name+".gold",port,log_dir=".")
+        if trace[-1]["r"][15]!=halt or len(trace)<2:
+            raise RuntimeError("QEMU did not reach halt: "+name)
+        manifest[name] = halt
+        print("QEMU",name,len(trace)-1,flush=True)
+    Path("manifest.json").write_text(json.dumps(manifest))
+
+def simulate(core):
+    manifest = json.loads(Path("manifest.json").read_text())
+    with open("cases.txt","w") as f:
+        for name,halt in manifest.items():
+            if core=="plus":
+                print(name,end=" ",file=f)
+            print(name+".hex vec.hex",core+"_"+name+".rtl",hex(halt)[2:],4096,file=f)
+    run("xsim",core,"-runall")
+    shutil.copyfile("xsim.log",core+".log")
+
+if __name__=="__main__":
+    for stage in sys.argv[1:] or ["golden","performance","plus","ultra","check"]:
+        if stage=="golden":
+            golden()
+        elif stage=="check":
+            import compare
+            compare.check(cases)
+        else:
+            if stage in ("plus","performance","ultra"):
+                compile_rtl(stage)
+            simulate(stage.removeprefix("sim-"))

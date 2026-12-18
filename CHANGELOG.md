@@ -4,6 +4,10 @@
 
 ---
 
+## Leg2026-20 · 2026-12-18
+
+新增 Max0Plus、Max9Performance 和 Max9Ultra，提供逐指令锁步和 IPC 测试。LegSCU 增加待写冲突检测。系统平台、固件与板级工程迁至 [SoC](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC)。
+
 ## [`Leg2026-12`] — 2026-12-17
 
 - **完成 `Leg v6` 全三核单核 Mizar Z7 (`xc7z020clg400-2`) 物理 FPGA 实板比特流编译与 JTAG `BSCANE2` 签核**：

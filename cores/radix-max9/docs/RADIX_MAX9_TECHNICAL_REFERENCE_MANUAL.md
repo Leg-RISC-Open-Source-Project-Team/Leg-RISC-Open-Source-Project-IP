@@ -163,9 +163,9 @@ sequenceDiagram
 
 ### 6.1 双交付顶层选型指南
 
-1. **紧耦合零等待单核形态（[`rtl/radix_max9_core.sv`](../rtl/radix_max9_core.sv) + [`rtl/max9_soc.sv`](../rtl/max9_soc.sv)）**：
+1. **紧耦合零等待单核形态（[`rtl/radix_max9_core.sv`](../rtl/radix_max9_core.sv) + [`rtl/max9_soc.sv`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-max9/rtl/max9_soc.sv)）**：
    - 采用零等待物理双字指令总线（`ibus_paddr`, `ibus_rdata0`, `ibus_rdata1`）与组合读地址数据总线（`dbus_rpaddr`, `dbus_rdata`, `dbus_req`, `dbus_we`, `dbus_be[3:0]`, `dbus_paddr`, `dbus_wdata`），适合片上 BRAM/LUTRAM 高吞吐微基准与单芯片嵌入式部署。
-2. **多周期总线握手与 Zynq DDR3 Linux SoC 形态（[`linux_soc/rtl/max9_zynq_linux_soc.sv`](../linux_soc/rtl/max9_zynq_linux_soc.sv)）**：
+2. **多周期总线握手与 Zynq DDR3 Linux SoC 形态（[`linux_soc/rtl/max9_zynq_linux_soc.sv`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-max9/linux_soc/rtl/max9_zynq_linux_soc.sv)）**：
    - 核心扩展 `ibus_req`/`ibus_ready` 与 `dbus_req`/`dbus_ready` 握手，直接桥接 **Zynq-7020 PS7 的 64-bit AXI3 `S_AXI_HP0` 高性能从端口**，物理地址映射如下：
 
 | 物理地址空间 | Linux 高半区虚拟映射 | 容量 / 接口 | 外设与硬件保护说明 |
@@ -180,7 +180,7 @@ sequenceDiagram
 
 ## 7. 主线 Linux 内核设备树（DTB）与软件引导指南
 
-随包提供的 [`linux_soc/dts/legv7_max9_zynq.dts`](../linux_soc/dts/legv7_max9_zynq.dts) 与 [`linux_soc/fpga/create_max9_zynq_bd.tcl`](../linux_soc/fpga/create_max9_zynq_bd.tcl) 可直接用于 Vivado IP Integrator 工程构建与主线 Linux (`ARCH=arm`) 引导：
+随包提供的 [`linux_soc/dts/legv7_max9_zynq.dts`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-max9/linux_soc/dts/legv7_max9_zynq.dts) 与 [`linux_soc/fpga/create_max9_zynq_bd.tcl`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-max9/linux_soc/fpga/create_max9_zynq_bd.tcl) 可直接用于 Vivado IP Integrator 工程构建与主线 Linux (`ARCH=arm`) 引导：
 
 1. **Vivado Block Design 一键构建**：在 Vivado Tcl 控制台执行 `source linux_soc/fpga/create_max9_zynq_bd.tcl`，自动例化 Zynq `processing_system7_0`（开启 `50 MHz FCLK_CLK0` 与 64-bit `S_AXI_HP0`）并挂载 `max9_zynq_soc_wrapper`。
 2. **内存加载流程**：Zynq PS 端（或 `xsdb` JTAG `dow -data`）将编译好的 `ARCH=arm` 内核镜像加载至物理 DDR3 `0x1000_8000`、DTB 加载至 `0x13F0_0000`、在 `0x1000_0000` 放置 3 条指令启动跳板（设置 `r0=0, r1=0xFFFFFFFF, r2=0x13F00000` 跳转 `0x1000_8000`），释放 `FCLK_RESET0_N` 即可从 `PL UART (ttyS0)` 输出控制台。

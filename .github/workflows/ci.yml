@@ -25,8 +25,5 @@ jobs:
       - name: Lint all IP cores (make lint)
         run: make lint
 
-      - name: Smoke simulation — Standalone LegSCU (make sim CORE=leg-scu)
-        run: make sim CORE=leg-scu
-
-      - name: Smoke simulation — Radix-Embedded0 M0 SoC (make sim CORE=radix-embedded0)
-        run: make sim CORE=radix-embedded0
+      - name: LegSCU monitor regression
+        run: make sim

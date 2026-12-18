@@ -5,7 +5,7 @@
 // Clean-Room Parameterizable 1..8 Core Snoop Control Unit (SCU) IP:
 //   - Standard MPCore / A7 / A9 PERIPHBASE + 0x0000 Register Interface:
 //       +0x00  SCU_CTRL            (R/W: bit[0] = SCU Hardware Coherency Enable)
-//       +0x04  SCU_CONFIG          (RO : {smp_en_mask[7:4], 2'b00, num_cores_m1[1:0]})
+//       +0x04  SCU_CONFIG          (RO : {smp_en_mask[11:4], 1'b0, num_cores_m1[2:0]})
 //       +0x08  SCU_CPU_PWR         (R/W: Secondary SMP Core Reset Release Mask)
 //       +0x0C  SCU_INV_ALL         (WO : Write 1 -> Single-Cycle Cluster L1 D$ Inv)
 //       +0x10  SCU_SNOOP_BCASTS    (RO : Hardware Snoop Broadcast Counter)
@@ -56,7 +56,10 @@ module leg_scu #(
     // Telemetry Outputs
     output logic [31:0]                   perf_snoop_bcasts,
     output logic [31:0]                   perf_excl_commits,
-    output logic [31:0]                   perf_excl_collisions
+    output logic [31:0]                   perf_excl_collisions,
+    // Registered stores waiting for arbitration. They block competing STREX
+    // on the same word but must never generate snoops or data forwarding.
+    input logic [NUM_CORES-1:0] wr_pending = '0
 );
 
     logic                       scu_enable;
@@ -103,7 +106,7 @@ module leg_scu #(
             idx      = (int'(rr_ptr) + off) % NUM_CORES;
             conflict = 1'b0;
             for (int w = 0; w < NUM_CORES; w++) begin
-                if (wr_valid[w] && wr_paddr[w][31:2] == core_excl_paddr[idx])
+                if ((wr_valid[w] || wr_pending[w]) && wr_paddr[w][31:2] == core_excl_paddr[idx])
                     conflict = 1'b1;
             end
             for (int p = 0; p < off; p++) begin
@@ -122,13 +125,10 @@ module leg_scu #(
     // -------------------------------------------------------------------------
     // 2. MMIO Readback (PERIPHBASE + 0x0000 .. +0x001C)
     // -------------------------------------------------------------------------
-    logic [7:0] smp_padded;
     always_comb begin
-        smp_padded = 8'd0;
-        for (int c = 0; c < NUM_CORES && c < 4; c++) smp_padded[c + 4] = core_smp_en[c];
         case (reg_addr)
             8'h00:   reg_rdata = {31'd0, scu_enable};
-            8'h04:   reg_rdata = {24'd0, smp_padded[7:4], 2'b00, 2'(NUM_CORES - 1)};
+            8'h04:   reg_rdata = {20'd0, 8'(core_smp_en), 1'b0, 3'(NUM_CORES - 1)};
             8'h08:   reg_rdata = {{(32-NUM_CORES){1'b0}}, boot_mask};
             8'h10:   reg_rdata = perf_snoop_bcasts;
             8'h14:   reg_rdata = perf_excl_commits;

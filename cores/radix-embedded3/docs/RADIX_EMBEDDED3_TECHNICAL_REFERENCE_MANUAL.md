@@ -313,13 +313,13 @@ module embedded3_core #(
 | `perf_cycles`, `perf_instret`, `perf_irqs` | Output | `32`×3 | 32 位硬件总周期计数器、退休指令计数器与异常触发计数器 |
 
 > [!TIP]
-> **单端口奇偶分体 ROM（Even/Odd Banked ROM）集成技巧**：由于 `imem_rdata_lo` 与 `imem_rdata_hi` 总是访问相邻的一偶一奇两个 32 位字（`word[iw]` 与 `word[iw+1]`），只需如 [`embedded3_mcu_soc.sv`](../rtl/embedded3_mcu_soc.sv) 所示将程序存储器拆分为 `rom_even` 与 `rom_odd` 两个独立单读口阵列（由 [`mkhex.py`](../sw/freertos_demo/mkhex.py) 自动切分），即可仅用单读端口存储器实现每拍 64-bit 跨字无冲突取指！
+> **单端口奇偶分体 ROM（Even/Odd Banked ROM）集成技巧**：由于 `imem_rdata_lo` 与 `imem_rdata_hi` 总是访问相邻的一偶一奇两个 32 位字（`word[iw]` 与 `word[iw+1]`），只需如 [`embedded3_mcu_soc.sv`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-embedded3/rtl/embedded3_mcu_soc.sv) 所示将程序存储器拆分为 `rom_even` 与 `rom_odd` 两个独立单读口阵列（由 [`mkhex.py`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-embedded3/sw/freertos_demo/mkhex.py) 自动切分），即可仅用单读端口存储器实现每拍 64-bit 跨字无冲突取指！
 
 ### 6.2 `embedded3_mcu_soc`（FreeRTOS MCU 参考 SoC）地址空间映射
 
 本发行包同时提供两套 100% 厂商中立的参考 SoC：
-1. [`rtl/embedded3_soc.sv`](../rtl/embedded3_soc.sv)：极简裸机基准测试与硬件 IPC 测量窗口（`0x700..0x70C`）封装；
-2. [`rtl/embedded3_mcu_soc.sv`](../rtl/embedded3_mcu_soc.sv)：完整的 **FreeRTOS MCU SoC**，其存储器与外设地址映射如下：
+1. [`rtl/embedded3_soc.sv`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-embedded3/rtl/embedded3_soc.sv)：极简裸机基准测试与硬件 IPC 测量窗口（`0x700..0x70C`）封装；
+2. [`rtl/embedded3_mcu_soc.sv`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-embedded3/rtl/embedded3_mcu_soc.sv)：完整的 **FreeRTOS MCU SoC**，其存储器与外设地址映射如下：
 
 | 地址区间 | 容量 / 模块 | 权限 | 功能与寄存器偏移说明 |
 | :---: | :--- | :---: | :--- |
@@ -344,7 +344,7 @@ arm-none-eabi-gcc -mcpu=cortex-m3 -mthumb -O2 -ffreestanding -mno-unaligned-acce
     -ffunction-sections -fdata-sections -Wall -c main.c -o main.o
 ```
 
-启动向量表（参见 [`sw/freertos_demo/startup.c`](../sw/freertos_demo/startup.c)）只需将官方 FreeRTOS `GCC/ARM_CM3` 移植层符号直接绑定到 `#11 SVCall`、`#14 PendSV` 与 `#15 SysTick` 槽位：
+启动向量表（参见 [`sw/freertos_demo/startup.c`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-embedded3/sw/freertos_demo/startup.c)）只需将官方 FreeRTOS `GCC/ARM_CM3` 移植层符号直接绑定到 `#11 SVCall`、`#14 PendSV` 与 `#15 SysTick` 槽位：
 
 ```c
 __attribute__((section(".isr_vector"), used))
@@ -365,7 +365,7 @@ void (* const g_pfnVectors[])(void) = {
 
 ### 7.2 `FreeRTOSConfig.h` 关键优先级与硬件优化配置
 
-`Radix-Embedded3` 与官方 **FreeRTOS-Kernel `portable/GCC/ARM_CM3/port.c` 100% 零改动兼容**，关键宏配置如下（完整文件见 [`sw/freertos_demo/FreeRTOSConfig.h`](../sw/freertos_demo/FreeRTOSConfig.h)）：
+`Radix-Embedded3` 与官方 **FreeRTOS-Kernel `portable/GCC/ARM_CM3/port.c` 100% 零改动兼容**，关键宏配置如下（完整文件见 [`sw/freertos_demo/FreeRTOSConfig.h`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-embedded3/sw/freertos_demo/FreeRTOSConfig.h)）：
 
 ```c
 #define configUSE_PREEMPTION                    1
@@ -421,7 +421,7 @@ xsim sim_freertos -R -onfinish quit
 
 #### （2）物理硅片 JTAG (`USER4 / 0x23`) 实时双快照回读实录（未修改版 FreeRTOS V11.1.0）
 
-使用 [`fpga/mizar_z7/build_mizar_z7_freertos.tcl`](../fpga/mizar_z7/build_mizar_z7_freertos.tcl) 与 [`verify_mizar_z7_jtag.tcl`](../fpga/mizar_z7/verify_mizar_z7_jtag.tcl) 烧录 Mizar Z7 开发板后，实板连续运行 **8,886,904 个处理器时钟周期** 的硬件回读数据如下：
+使用 [`fpga/mizar_z7/build_mizar_z7_freertos.tcl`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-embedded3/fpga/mizar_z7/build_mizar_z7_freertos.tcl) 与 [`verify_mizar_z7_jtag.tcl`](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC/blob/main/cores/radix-embedded3/fpga/mizar_z7/verify_mizar_z7_jtag.tcl) 烧录 Mizar Z7 开发板后，实板连续运行 **8,886,904 个处理器时钟周期** 的硬件回读数据如下：
 
 | 验收指标项 | JTAG 快照 #1 (`550 ms`) | JTAG 快照 #2 (`800 ms`) | 验收判定 |
 | :--- | :---: | :---: | :---: |

@@ -1,0 +1,16 @@
+CAPI=2:
+name: leg:ip:radix_rt4:1.0.0
+filesets:
+  rtl:
+    files:
+      - rtl/legv7_pkg.sv
+      - rtl/legv7_alu_shifter.sv
+      - rtl/legv7_a32_decoder.sv
+      - rtl/legv7_t32_decoder.sv
+      - rtl/rt4_core.sv
+      - rtl/radix_rt4_core.sv
+    file_type: systemVerilogSource
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: radix_rt4_core

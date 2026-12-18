@@ -37,6 +37,12 @@ def compile_rtl(core):
     files.append(base+top+"/rtl/"+top.replace("-","_")+"_core.sv")
     bench = "tb_performance" if big else "tb_plus"
     flags = ["-d","ULTRA"] if core=="ultra" else []
+    if os.getenv("LEG_SIM")=="verilator":
+        run("verilator","--binary","--timing","-j","2","--unroll-count","1024",
+            "-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
+            "--Mdir","obj_"+core,"--top-module",bench,
+            *(["-DULTRA"] if core=="ultra" else []),*files,"../"+bench+".sv")
+        return
     run("xvlog", "-sv", *flags, *files, "../"+bench+".sv")
     run("xelab", bench, "-s", core)
 
@@ -53,6 +59,11 @@ cases = {
     "memory": "sub r3,sp,#64\nmov r2,#43\n.rept 24\nstr r2,[r3]\nldr r4,[r3]\nadd r2,r4,#7\nstrb r2,[r3,#1]\nldrh r5,[r3]\n.endr",
     "multiply": "mov r1,#3\nmov r2,#17\n.rept 32\nmul r3,r1,r2\nadd r7,r7,#1\nadd r8,r8,#3\neor r1,r3,r8\n.endr",
     "thumb": "adr r0,1f\nadd r0,r0,#1\nbx r0\n.thumb\n1: movs r2,#24\n2: adds r3,#1\neor.w r4,r4,r3\nsubs r2,#1\nbne 2b\nnop",
+    "fill": "sub r0,sp,#128\n.rept 192\nldr r4,[r0]\n.endr\nadd r5,r4,#9",
+    "page": "b 1f\n.org 4088\n1: mov r0,#1\nmov r1,#2\nmov r2,#3\nmov r3,#4",
+    "mixed": "mov r0,#4\nadds r1,r0,#1\ncmp r1,#5\naddeq r2,r1,#1\nadd r3,r2,#2\nadd r3,r3,#4\nmov r4,r3\nb 1f\nmov r4,#0\n1: nop",
+    "switch": "adr r0,1f\nadd r0,r0,#1\nadr r1,2f\nbx r0\n.thumb\n1: adds r2,#1\nbx r1\n.arm\n2: mov r3,#3\nmov r4,#4\nmov r5,#5\nmov r6,#6",
+    "patch": "adr r0,1f\nmovw r1,#0x402a\nmovt r1,#0xe3a0\nstr r1,[r0]\ndsb sy\nisb sy\nb 1f\nnop\n1: mov r4,#1",
     "vfp": "mov r0,#0x3f800000\nvmov s0,r0\nvmov s1,r0\n.rept 24\nvadd.f32 s1,s1,s0\nvmov r2,s1\n.endr",
 }
 
@@ -87,6 +98,13 @@ def simulate(core):
             if core=="plus":
                 print(name,end=" ",file=f)
             print(name+".hex vec.hex",core+"_"+name+".rtl",hex(halt)[2:],4096,file=f)
+    if os.getenv("LEG_SIM")=="verilator":
+        bench="tb_plus" if core=="plus" else "tb_performance"
+        with open(core+".log","w") as log:
+            result=subprocess.run(["obj_"+core+"/V"+bench],stdout=log,stderr=subprocess.STDOUT)
+        print(Path(core+".log").read_text()[-2400:])
+        result.check_returncode()
+        return
     run("xsim",core,"-runall")
     shutil.copyfile("xsim.log",core+".log")
 
@@ -96,7 +114,7 @@ if __name__=="__main__":
             golden()
         elif stage=="check":
             import compare
-            compare.check(cases)
+            compare.check(cases, os.getenv("LEG_CORE"))
         else:
             if stage in ("plus","performance","ultra"):
                 compile_rtl(stage)

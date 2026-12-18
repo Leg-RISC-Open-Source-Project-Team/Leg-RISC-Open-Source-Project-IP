@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 module tb_performance;
     import legv7_pkg::*;
+`ifdef ULTRA
+    localparam int TAG_W=6;
+`else
+    localparam int TAG_W=5;
+`endif
 
     logic clk = 1'b0, rst_n = 1'b0;
     always #5 clk = ~clk;
@@ -86,7 +91,7 @@ module tb_performance;
             if (dut.engine.dispatched_width>max_dispatch) max_dispatch=dut.engine.dispatched_width;
             if (dut.engine.issued_width>max_issued) max_issued=dut.engine.issued_width;
             if (dut.engine.rob_count>max_rob) max_rob=dut.engine.rob_count;
-            if (dut.engine.rob_count>16 || dut.engine.issued_width>6) $fatal(1,"issue/ROB overflow");
+            if (dut.engine.rob_count>(1<<TAG_W) || dut.engine.issued_width>6) $fatal(1,"issue/ROB overflow");
             if (perf_instret-last_count > peak_width) peak_width = perf_instret-last_count;
             if (perf_instret>=32 && start_cycle<0) begin
                 start_cycle = perf_cycles;
@@ -98,18 +103,18 @@ module tb_performance;
     end
 
     task automatic rec(input int step, input logic [31:0] epc, input logic [31:0] r [0:15], input logic [31:0] psr,
-                       input logic [31:0] s [0:15], input logic [3:0] fnzcv, input int dual);
+                       input logic [31:0] s [0:31], input logic [3:0] fnzcv, input int dual);
         $fwrite(fd, "{\"step\":%0d,\"exec_pc\":%0d,\"r\":[", step, epc);
         for (int i = 0; i < 15; i++) $fwrite(fd, "%0d,", r[i]);
         $fwrite(fd, "%0d],\"psr\":%0d,\"s\":[", r[15], psr);
-        for (int i = 0; i < 15; i++) $fwrite(fd, "%0d,", s[i]);
-        $fwrite(fd, "%0d],\"fpscr\":%0d,\"dual\":%0d}\n", s[15], {fnzcv, 28'd0}, dual);
+        for (int i = 0; i < 31; i++) $fwrite(fd, "%0d,", s[i]);
+        $fwrite(fd, "%0d],\"fpscr\":%0d,\"dual\":%0d}\n", s[31], {fnzcv, 28'd0}, dual);
     endtask
-    task automatic sample(output logic [31:0] r [0:15], output logic [31:0] psr, output logic [31:0] s [0:15], output logic [3:0] fz);
+    task automatic sample(output logic [31:0] r [0:15], output logic [31:0] psr, output logic [31:0] s [0:31], output logic [3:0] fz);
         for (int i = 0; i < 15; i++) r[i] = dut.engine.read_banked_gpr(i[3:0], dut.engine.cpsr_mode, dut.engine.cpsr_t, dut.engine.arch_pc);
         r[15] = dut.engine.arch_pc;
         psr   = dut.engine.dbg_cpsr;
-        for (int i = 0; i < 16; i++) s[i] = dut.engine.vfp_s[i];
+        for (int i = 0; i < 32; i++) s[i] = dut.engine.vfp_s[i];
         fz = dut.engine.fpscr_nzcv;
     endtask
 
@@ -120,8 +125,8 @@ module tb_performance;
         logic [31:0] prev_ir, pc0, pc1, mid_psr, cur_psr;
         logic [31:0] mid_r [0:15];
         logic [31:0] cur_r [0:15];
-        logic [31:0] mid_s [0:15];
-        logic [31:0] cur_s [0:15];
+        logic [31:0] mid_s [0:31];
+        logic [31:0] cur_s [0:31];
         logic [3:0]  mid_f, cur_f;
         for (int i = 0; i < 65536; i++) ram[i] = 32'd0;
         for (int i = 0; i < 1024; i++) vec_ram[i] = 32'd0;
@@ -142,10 +147,10 @@ module tb_performance;
             logic [31:0] last_epc;
             @(negedge clk);
             begin
-                logic [3:0] h0, h1;
+                logic [TAG_W-1:0] h0, h1;
                 for (int k=0;k<4;k++) begin
-                    logic [3:0] idx;
-                    idx = dut.engine.rob_head + 5'(k);
+                    logic [TAG_W-1:0] idx;
+                    idx = dut.engine.rob_head + TAG_W'(k);
                     packet_pc[k] = dut.engine.rob[idx].uop.pc;
                     packet_rd[k] = dut.engine.rob[idx].uop.rd;
                     packet_res[k] = dut.engine.rob[idx].res_lo;
@@ -155,7 +160,7 @@ module tb_performance;
                 pc0 = dut.engine.rob[h0].uop.pc;
                 pc1 = dut.engine.rob[h1].uop.pc;
                 for (int i = 0; i < 15; i++) mid_r[i] = dut.engine.read_banked_gpr(i[3:0], dut.engine.cpsr_mode, dut.engine.cpsr_t, dut.engine.arch_pc);
-                for (int i = 0; i < 16; i++) mid_s[i] = dut.engine.vfp_s[i];
+                for (int i = 0; i < 32; i++) mid_s[i] = dut.engine.vfp_s[i];
                 mid_f = dut.engine.fpscr_nzcv;
                 if (dut.engine.rob_count > 4'd0 && dut.engine.rob[h0].busy && dut.engine.rob[h0].ready) begin
                     logic [3:0] m_nzcv; logic m_q, m_t; logic [7:0] m_it; logic [31:0] m_pc;
@@ -168,7 +173,7 @@ module tb_performance;
                         if (hu0.uclass == UOP_IT) m_it = hu0.sysm;
                         if (hu0.rd_write && hu0.rd < 4'd15) mid_r[hu0.rd] = dut.engine.rob[h0].res_lo;
                         if (hu0.uclass == UOP_MULL && hu0.ra < 4'd15) mid_r[hu0.ra] = dut.engine.rob[h0].res_hi;
-                        if (dut.engine.rob[h0].vfp_wr && hu0.vfp_vd < 5'd16) mid_s[hu0.vfp_vd] = dut.engine.rob[h0].res_lo;
+                        if (dut.engine.rob[h0].vfp_wr) mid_s[hu0.vfp_vd] = dut.engine.rob[h0].res_lo;
                         if (dut.engine.rob[h0].fpscr_wr) mid_f = dut.engine.rob[h0].res_fpscr_nzcv;
                         if (hu0.set_flags && !(hu0.rd_write && hu0.rd == 4'd15)) m_nzcv = dut.engine.rob[h0].res_nzcv;
                         if (hu0.uclass == UOP_MISC) m_q = dut.engine.rob[h0].res_q;
@@ -217,12 +222,83 @@ module tb_performance;
             if (emitted && cur_r[15] == last_epc) break;
         end
         $display("FRONT %s %0d %0d %0d %0d %0d",g_outf,dut.engine.branches,dut.engine.redirects,dut.engine.tagged_hits,pf_fills,pf_uses);
+        $display("PACKETS %s %0d %0d",g_outf,dut.engine.perf_quad_packets,dut.engine.perf_dispatch_packets);
         $display("DISPATCH %s %0d",g_outf,max_dispatch);
         $display("BACKEND %s %0d %0d %0d",g_outf,max_issued,max_rob,dut.engine.perf_ooo_execs);
         $display("RESULT %s %0d %0d %0d %0d",g_outf,step,dut.engine.perf_cycles,window_cycles,peak_width);
         $fclose(fd);
+        // Allow the last registered write to reach the memory array.
+        @(posedge clk); #1;
+        fd=$fopen({g_outf,".mem"},"w");
+        if (!fd) $fatal(1,"memory dump open failed");
+        for(int k=0;k<1024;k++) $fwrite(fd,"%08x\n",vec_ram[k]);
+        for(int k=0;k<65536;k++) $fwrite(fd,"%08x\n",ram[k]);
+        $fclose(fd);
         $display("[RTL-PERF] %s : %0d steps, %0d dual-retire, %0d OoO, %0d PTW, %0d cycles", g_outf, step,
                  dut.engine.perf_dual_retires, dut.engine.perf_ooo_execs, dut.engine.perf_tlb_walks, dut.engine.perf_cycles);
+    endtask
+
+    // Direct the architectural state at reset, then execute real A32 words.
+    task automatic exception_case(input int vector, input int slot);
+        int pos, peak, cycles;
+        logic [31:0] saved, lr, psr, expect_lr;
+        rst_n=0; ext_irq=0;
+        repeat(3) @(posedge clk);
+        #1;
+        ram[0]=32'he3a00101; // mov r0,#0x40000000
+        for(int i=1;i<320;i++) ram[i]=32'he5904000; // ldr r4,[r0]
+        pos=192+slot;
+        case(vector)
+            4: ram[pos]=32'he1400070; // reserved HVC in this profile
+            8: ram[pos]=32'hef000001; // svc #1
+            16: ram[pos]=32'he5914000; // unmapped [r1]
+            default: ;
+        endcase
+        ram[pos+1]=32'he3a03055;
+        ram[pos+2]=32'he5803000;
+        if(vector==12 || vector==16) begin
+            ram['h1400]=(vector==16)?32'h40000c02:0;
+            ram['h1000]=0;
+            dut.engine.cp15_ttbr0=32'h40004000;
+            dut.engine.cp15_dacr=3;
+            dut.engine.cp15_sctlr=1;
+        end
+        if(vector==24) dut.engine.cpsr_i=0;
+        rst_n=1;
+        #1;
+        saved=dut.engine.pack_cpsr();
+        expect_lr=32'h40000000+4*pos+((vector==16)?8:4);
+        if(vector==12) expect_lr=32'h40000004;
+        cycles=0; peak=0;
+        while(dut.engine.arch_pc!=vector && cycles<1200) begin
+            @(negedge clk);
+            cycles++;
+            if(dut.engine.cp15_sctlr[0] && pf_req) $fatal(1,"MMU speculative fetch");
+            if(dut.engine.rob_count>peak) peak=dut.engine.rob_count;
+            if(vector==24 && !ext_irq && peak==(1<<TAG_W)) begin
+                ext_irq=1;
+                expect_lr=dut.engine.fetch_pc+4;
+            end
+        end
+        if(cycles>=1200 || (vector!=12 && peak!=(1<<TAG_W)))
+            $fatal(1,"vector=%0d peak=%0d PC=%h",vector,peak,dut.engine.arch_pc);
+        case(vector)
+            4: begin lr=dut.engine.und_lr; psr=dut.engine.spsr_und; end
+            8: begin lr=dut.engine.svc_lr; psr=dut.engine.spsr_svc; end
+            24: begin lr=dut.engine.irq_lr; psr=dut.engine.spsr_irq; end
+            default: begin lr=dut.engine.abt_lr; psr=dut.engine.spsr_abt; end
+        endcase
+        if(lr!==expect_lr || psr!==saved || dut.engine.rob_count!==0 ||
+           dut.engine.frat_v!==0 || dbg_r3!==0 || ram[0]!==32'he3a00101)
+            $fatal(1,"vector=%0d LR=%h expected=%h SPSR=%h expected=%h",vector,lr,expect_lr,psr,saved);
+        if(vector==12 && (dut.engine.cp15_ifar!==32'h40000000 || dut.engine.cp15_ifsr!==5))
+            $fatal(1,"prefetch abort syndrome");
+        if(vector==16 && (dbg_dfar!==0 || dbg_dfsr[3:0]!==5)) $fatal(1,"data abort syndrome");
+        for(int i=0;i<15;i++) if(dut.engine.rat_v[i]!==0) $fatal(1,"RAT");
+        for(int i=0;i<32;i++) if(dut.engine.vrat_v[i]!==0) $fatal(1,"VRAT");
+        for(int i=0;i<(1<<TAG_W);i++) if(dut.engine.rob[i].busy!==0) $fatal(1,"ROB");
+        $display("EXCEPTION PASS %0d %0d %0d",vector,slot,peak);
+        ext_irq=0;
     endtask
 
     initial begin
@@ -236,6 +312,13 @@ module tb_performance;
             if (n == 5) run_one(halt, maxs);
         end
         $fclose(lf);
+        for(int slot=1;slot<=3;slot++) begin
+            exception_case(4,slot);
+            exception_case(8,slot);
+            exception_case(16,slot);
+        end
+        exception_case(12,0);
+        exception_case(24,0);
         $finish;
     end
 endmodule

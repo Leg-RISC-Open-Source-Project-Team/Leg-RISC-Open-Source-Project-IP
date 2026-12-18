@@ -9,7 +9,7 @@
 // - Dual-slot 32-counter base predictor, optional tagged history bank and 32-entry BTB
 // - 2-Wide Tomasulo Register Rename (GPR RAT, 32-reg VFP VRAT, Flag FRAT;
 //   intra-pair dependency forwarding; NO zero-cycle MOV rename per US10528355B2)
-// - 8/16-entry Reorder Buffer (ROB) with 2-Wide In-Order Retirement
+// - 8/32/64-entry Reorder Buffer (ROB) with 2-Wide In-Order Retirement
 //   (Theoretical Peak Commit IPC = 2.00 IPC, 2-wide superscalar in-order retirement!)
 // - 4 Concurrent Execution Pipes:
 //     * Pipe 0 (CDB0): 1-cycle Out-of-Order Fast Integer/Branch ALU 0
@@ -86,7 +86,7 @@ module max9_core
 
     // =========================================================================
     // Max9Performance uses a wider rename namespace across all ROB consumers.
-    localparam int RW = PERFORMANCE ? 4 : 3;
+    localparam int RW = ULTRA ? 6 : (PERFORMANCE ? 5 : 3);
     localparam int DEPTH = 1 << RW;
     localparam int BW = PERFORMANCE ? 5 : 3;
     // 1. Committed Architectural State
@@ -612,6 +612,7 @@ module max9_core
     logic [RW-1:0] narrow_idx [0:1];
     logic [31:0] narrow_val [0:1];
     logic [2:0] dispatched_width;
+    logic [31:0] perf_dispatch_packets, perf_quad_packets;
     logic branch_valid;
     logic [RW-1:0] branch_idx;
     logic [2:0] issued_width;
@@ -991,6 +992,9 @@ module max9_core
                (u.vfp_vd == vr);
     endfunction
 
+    // Exceptions are taken only at an instruction boundary. Stop filling the
+    // ROB when a level IRQ is pending, otherwise a busy loop can starve it.
+    wire drain_irq = (ext_irq && !cpsr_i) || (ext_fiq && !cpsr_f);
     task automatic flush_ooo_pipeline(input logic [31:0] new_pc);
         for (int i = 0; i < DEPTH; i++) rob[i].busy <= 1'b0;
         for (int i = 0; i < 15; i++) rat_v[i]    <= 1'b0;
@@ -1007,6 +1011,17 @@ module max9_core
     endtask
 
     // =========================================================================
+    task automatic enter_prefetch_abort(input logic [31:0] va,input logic [4:0] fs);
+        cp15_ifar<=va;
+        cp15_ifsr<={21'd0,fs[4],6'd0,fs[3:0]};
+        spsr_abt<=pack_cpsr();
+        abt_lr<=va+4;
+        cpsr_mode<=MODE_ABT;
+        cpsr_i<=1;
+        cpsr_t<=0;
+        cpsr_it<=0;
+        flush_ooo_pipeline(32'h0000_000c);
+    endtask
     // 6. Main 2-Wide Superscalar Out-of-Order Sequential Pipeline
     // =========================================================================
     // Only a non-faulting memory operation at the ROB head may reserve a word.
@@ -1083,6 +1098,7 @@ module max9_core
             perf_instret      <= 32'd0;
             perf_dual_retires <= 32'd0;
             pf_uses<=0;
+            perf_dispatch_packets <= 0; perf_quad_packets <= 0;
             steer <= 0;
             for(int q=0;q<4;q++) begin
                 iq_valid[q]<='0;
@@ -1340,7 +1356,10 @@ module max9_core
             if (!pipeline_flushed) begin
                 case (mem_state)
                     MEM_IDLE: begin
-                        if (cp15_sctlr[0] && !if_tlb_hit && rob_count == 4'd0) begin
+                        if (if_tlb_fault && rob_count == 0) begin
+                            enter_prefetch_abort(fetch_pc,if_fs);
+                            pipeline_flushed=1;
+                        end else if (cp15_sctlr[0] && !if_tlb_hit && rob_count == 4'd0) begin
                             ptw_for_ifetch <= 1'b1;
                             ptw_va         <= fetch_pc;
                             dbus_req       <= 1'b1;
@@ -1497,7 +1516,10 @@ module max9_core
 
                     MEM_PTW_L1: begin
                         if (dbus_rdata[1:0] == 2'b00) begin
-                            if (!ptw_for_ifetch) begin
+                            if (ptw_for_ifetch) begin
+                                enter_prefetch_abort(ptw_va,5'd5);
+                                pipeline_flushed=1;
+                            end else begin
                                 rob[rob_head].issued <= 1'b1;
                                 rob[rob_head].ready  <= 1'b1;
                                 rob[rob_head].fault  <= 1'b1;
@@ -1528,7 +1550,10 @@ module max9_core
 
                     MEM_PTW_L2: begin
                         if (dbus_rdata[1:0] == 2'b00) begin
-                            if (!ptw_for_ifetch) begin
+                            if (ptw_for_ifetch) begin
+                                enter_prefetch_abort(ptw_va,5'd7);
+                                pipeline_flushed=1;
+                            end else begin
                                 rob[rob_head].issued <= 1'b1;
                                 rob[rob_head].ready  <= 1'b1;
                                 rob[rob_head].fault  <= 1'b1;
@@ -1980,14 +2005,14 @@ module max9_core
             // -----------------------------------------------------------------
             // Stage G: 2-Wide Superscalar Fetch -> Tomasulo Rename -> ROB Dispatch
             // -----------------------------------------------------------------
-            if (!pipeline_flushed && if_tlb_hit && !if_tlb_fault) begin
+            if (!pipeline_flushed && !drain_irq && if_tlb_hit && !if_tlb_fault) begin
                 logic [RW-1:0] tail0, tail1;
                 logic       ser0_ok, can_disp0, can_disp1;
                 tail0     = rob_tail;
                 tail1     = rob_tail + 3'd1;
                 ser0_ok   = !is_serializing(fe_uop0) && !it_is_active(cpsr_it);
-                can_disp0 = admit[0] && (int'(rob_count) < DEPTH-1) && (ser0_ok || (rob_count == 4'd0 && num_retired == 2'd0));
-                can_disp1 = admit[1] && can_disp0 && ser0_ok && (int'(rob_count) <= DEPTH-3) &&
+                can_disp0 = admit[0] && (int'(rob_count) < DEPTH) && (ser0_ok || (rob_count == 4'd0 && num_retired == 2'd0));
+                can_disp1 = admit[1] && can_disp0 && ser0_ok && (int'(rob_count) <= DEPTH-2) &&
                             slot1_fetch_valid && !is_serializing(fe_uop1) &&
                             !bp_pred_taken0 && (fe_uop0.uclass != UOP_BX);
 
@@ -2269,7 +2294,7 @@ module max9_core
                                 logic [RW-1:0] dest;
                                 rob_entry_t entry;
                                 dest = rob_tail + RW'(j+2);
-                                if (admit[j+2] && num_dispatched==j+2 && int'(rob_count)+j+3<DEPTH &&
+                                if (admit[j+2] && num_dispatched==j+2 && int'(rob_count)+j+3<=DEPTH &&
                                     simple_int(extra_uop[j])) begin
                                     entry = '0;
                                     entry.busy = 1;
@@ -2339,6 +2364,10 @@ module max9_core
                 end
             end
             if(num_dispatched!=0 && buffered(ibus_paddr)) pf_uses<=pf_uses+1;
+            if (ULTRA && num_dispatched!=0) begin
+                perf_dispatch_packets<=perf_dispatch_packets+1;
+                if(num_dispatched==4) perf_quad_packets<=perf_quad_packets+1;
+            end
             dispatched_width <= num_dispatched;
             // Update ROB Pointers & Occupancy
             if (!pipeline_flushed) begin

@@ -1,0 +1,28 @@
+name: Legv7Max lockstep
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  lockstep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [plus, performance, ultra]
+    env:
+      LEG_CORE: ${{ matrix.core }}
+      LEG_SIM: verilator
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi qemu-system-arm verilator
+      - run: python3 verification/legv7max/run.py golden "$LEG_CORE" check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lockstep-${{ matrix.core }}
+          path: |
+            verification/legv7max/build/results.json
+            verification/legv7max/build/${{ matrix.core }}.log

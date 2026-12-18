@@ -170,7 +170,7 @@ def snapshot(c, prof, step, exec_pc):
         d["psr"] = c.rd("cpsr")
         if prof == "max9":
             s = []
-            for k in range(8):
+            for k in range(16):
                 v = c.rd(f"d{k}")
                 s += [v & 0xFFFFFFFF, v >> 32]
             d["s"] = s
@@ -223,6 +223,14 @@ def collect(prof, elf, halt_pc, out_path, port, max_steps=4000, init_sp=0x400200
             tr.append(sn)
             if (sn["r"][15] & ~1) == (pc & ~1):   # self-loop (fault handler / hang) -> stop
                 break
+        if prof=="max9":
+            with open(out_path+".mem","wb") as memory:
+                for base,size in ((0,4096),(0x40000000,262144)):
+                    for offset in range(0,size,1024):
+                        block = bytes.fromhex(c.cmd(f"m{base+offset:x},400"))
+                        if len(block)!=1024:
+                            raise RuntimeError("short memory read")
+                        memory.write(block)
     finally:
         if c:
             c.close()

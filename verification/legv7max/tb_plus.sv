@@ -128,7 +128,7 @@ module tb_plus;
         input logic [31:0] epc,
         input logic [31:0] r [0:15],
         input logic [31:0] psr,
-        input logic [31:0] s [0:15],
+        input logic [31:0] s [0:31],
         input logic [31:0] fpscr_val,
         input int          dual,
         input int          trap
@@ -136,21 +136,21 @@ module tb_plus;
         $fwrite(fd, "{\"step\":%0d,\"exec_pc\":%0d,\"r\":[", step, epc);
         for (int i = 0; i < 15; i++) $fwrite(fd, "%0d,", r[i]);
         $fwrite(fd, "%0d],\"psr\":%0d,\"s\":[", r[15], psr);
-        for (int i = 0; i < 15; i++) $fwrite(fd, "%0d,", s[i]);
+        for (int i = 0; i < 31; i++) $fwrite(fd, "%0d,", s[i]);
         $fwrite(fd, "%0d],\"fpscr\":%0d,\"dual\":%0d,\"trap\":%0d}\n",
-                s[15], fpscr_val, dual, trap);
+                s[31], fpscr_val, dual, trap);
     endtask
 
     task automatic sample(
         output logic [31:0] r [0:15],
         output logic [31:0] psr,
-        output logic [31:0] s [0:15],
+        output logic [31:0] s [0:31],
         output logic [31:0] fz
     );
         for (int i = 0; i < 15; i++) r[i] = dut.engine.read_gpr_at(i[3:0], dut.engine.cpsr_mode, dut.engine.cpsr_t, dut.engine.pc);
         r[15] = dut.engine.pc;
         psr   = dut.engine.dbg_cpsr;
-        for (int i = 0; i < 16; i++) s[i] = dut.engine.vfp_s[i];
+        for (int i = 0; i < 32; i++) s[i] = dut.engine.vfp_s[i];
         fz    = {dut.engine.fpscr_nzcv, dut.engine.fpscr_low};
     endtask
 
@@ -159,9 +159,9 @@ module tb_plus;
         logic [31:0] pre_r [0:15];
         logic [31:0] mid_r [0:15];
         logic [31:0] cur_r [0:15];
-        logic [31:0] pre_s [0:15];
-        logic [31:0] mid_s [0:15];
-        logic [31:0] cur_s [0:15];
+        logic [31:0] pre_s [0:31];
+        logic [31:0] mid_s [0:31];
+        logic [31:0] cur_s [0:31];
         logic [31:0] pre_psr, cur_psr, pre_f, cur_f;
 
         for (int i = 0; i < 65536; i++) ram[i] = 32'd0;
@@ -194,13 +194,13 @@ module tb_plus;
 
             if (dut.engine.dbg_retire_cnt == 2'd2) begin
                 for (int i = 0; i < 15; i++) mid_r[i] = pre_r[i];
-                for (int i = 0; i < 16; i++) mid_s[i] = pre_s[i];
+                for (int i = 0; i < 32; i++) mid_s[i] = pre_s[i];
                 if (dut.engine.dbg_s0_we1 && dut.engine.dbg_s0_wa1 < 4'd15)
                     mid_r[dut.engine.dbg_s0_wa1] = dut.engine.dbg_s0_wd1;
                 if (dut.engine.dbg_s0_we0 && dut.engine.dbg_s0_wa0 < 4'd15)
                     mid_r[dut.engine.dbg_s0_wa0] = dut.engine.dbg_s0_wd0;
                 mid_r[15] = dut.engine.dbg_exec_pc1;
-                if (dut.engine.dbg_s0_vfp_we && dut.engine.dbg_s0_vfp_wa < 5'd16)
+                if (dut.engine.dbg_s0_vfp_we)
                     mid_s[dut.engine.dbg_s0_vfp_wa] = dut.engine.dbg_s0_vfp_wd;
 
                 step++;
@@ -232,6 +232,13 @@ module tb_plus;
         end
 
         $display("RESULT %s %0d %0d %0d %0d",g_outf,step,dut.engine.perf_cycles,window_cycles,peak_width);
+        $fclose(fd);
+        // Allow the last registered write to reach the memory array.
+        @(posedge clk); #1;
+        fd=$fopen({g_outf,".mem"},"w");
+        if (!fd) $fatal(1,"memory dump open failed");
+        for(int k=0;k<1024;k++) $fwrite(fd,"%08x\n",vec_ram[k]);
+        for(int k=0;k<65536;k++) $fwrite(fd,"%08x\n",ram[k]);
         $fclose(fd);
         $fwrite(stat_fd, "{\"suite\":\"%s\",\"steps\":%0d,\"instret\":%0d,\"dual_issues\":%0d,\"cycles\":%0d,\"ptw\":%0d}\n",
                 g_name, step, dut.engine.perf_instret, dut.engine.perf_dual_issues, dut.engine.perf_cycles, dut.engine.perf_tlb_walks);

@@ -233,6 +233,10 @@ module tb_plus;
 
         $display("RESULT %s %0d %0d %0d %0d",g_outf,step,dut.engine.perf_cycles,window_cycles,peak_width);
         $fclose(fd);
+        $fwrite(stat_fd, "{\"suite\":\"%s\",\"steps\":%0d,\"instret\":%0d,\"dual_issues\":%0d,\"cycles\":%0d,\"ptw\":%0d}\n",
+                g_name, step, dut.engine.perf_instret, dut.engine.perf_dual_issues, dut.engine.perf_cycles, dut.engine.perf_tlb_walks);
+        $display("[RTL-PLUS] %-20s : %4d steps | %4d instret | %4d dual_issues | %4d cycles | %2d PTW",
+                 g_name, step, dut.engine.perf_instret, dut.engine.perf_dual_issues, dut.engine.perf_cycles, dut.engine.perf_tlb_walks);
         // Allow the last registered write to reach the memory array.
         @(posedge clk); #1;
         fd=$fopen({g_outf,".mem"},"w");
@@ -240,10 +244,6 @@ module tb_plus;
         for(int k=0;k<1024;k++) $fwrite(fd,"%08x\n",vec_ram[k]);
         for(int k=0;k<65536;k++) $fwrite(fd,"%08x\n",ram[k]);
         $fclose(fd);
-        $fwrite(stat_fd, "{\"suite\":\"%s\",\"steps\":%0d,\"instret\":%0d,\"dual_issues\":%0d,\"cycles\":%0d,\"ptw\":%0d}\n",
-                g_name, step, dut.engine.perf_instret, dut.engine.perf_dual_issues, dut.engine.perf_cycles, dut.engine.perf_tlb_walks);
-        $display("[RTL-PLUS] %-20s : %4d steps | %4d instret | %4d dual_issues | %4d cycles | %2d PTW",
-                 g_name, step, dut.engine.perf_instret, dut.engine.perf_dual_issues, dut.engine.perf_cycles, dut.engine.perf_tlb_walks);
     endtask
 
     initial begin

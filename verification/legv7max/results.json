@@ -215,6 +215,36 @@
       "max_rob": 7,
       "out_of_order": 2
     },
+    "c_arm": {
+      "steps": 458,
+      "cycles": 336,
+      "observed_retire_width": 2,
+      "crc32": "a7c70ca8",
+      "branches": 65,
+      "redirects": 3,
+      "tagged": 0,
+      "fills": 12,
+      "buffer_uses": 329,
+      "max_dispatch": 2,
+      "max_issue": 3,
+      "max_rob": 14,
+      "out_of_order": 1
+    },
+    "c_thumb": {
+      "steps": 458,
+      "cycles": 457,
+      "observed_retire_width": 2,
+      "crc32": "6b6b6aa6",
+      "branches": 1,
+      "redirects": 1,
+      "tagged": 0,
+      "fills": 7,
+      "buffer_uses": 390,
+      "max_dispatch": 2,
+      "max_issue": 3,
+      "max_rob": 5,
+      "out_of_order": 0
+    },
     "patch": {
       "steps": 8,
       "cycles": 19,
@@ -326,6 +356,18 @@
       "cycles": 10,
       "observed_retire_width": 1,
       "crc32": "2f24b399"
+    },
+    "c_arm": {
+      "steps": 458,
+      "cycles": 458,
+      "observed_retire_width": 1,
+      "crc32": "a7c70ca8"
+    },
+    "c_thumb": {
+      "steps": 458,
+      "cycles": 458,
+      "observed_retire_width": 1,
+      "crc32": "6b6b6aa6"
     },
     "patch": {
       "steps": 8,
@@ -581,6 +623,40 @@
       "max_issue": 2,
       "max_rob": 7,
       "out_of_order": 2
+    },
+    "c_arm": {
+      "steps": 458,
+      "cycles": 336,
+      "observed_retire_width": 2,
+      "crc32": "a7c70ca8",
+      "quad_packets": 0,
+      "packets": 332,
+      "branches": 65,
+      "redirects": 3,
+      "tagged": 0,
+      "fills": 12,
+      "buffer_uses": 329,
+      "max_dispatch": 3,
+      "max_issue": 3,
+      "max_rob": 14,
+      "out_of_order": 1
+    },
+    "c_thumb": {
+      "steps": 458,
+      "cycles": 457,
+      "observed_retire_width": 2,
+      "crc32": "6b6b6aa6",
+      "quad_packets": 0,
+      "packets": 392,
+      "branches": 1,
+      "redirects": 1,
+      "tagged": 0,
+      "fills": 7,
+      "buffer_uses": 390,
+      "max_dispatch": 2,
+      "max_issue": 3,
+      "max_rob": 5,
+      "out_of_order": 0
     },
     "patch": {
       "steps": 8,

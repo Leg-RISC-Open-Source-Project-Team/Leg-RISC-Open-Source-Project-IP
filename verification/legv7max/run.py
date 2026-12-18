@@ -72,6 +72,8 @@ cases = {
     "page": "b 1f\n.org 4088\n1: mov r0,#1\nmov r1,#2\nmov r2,#3\nmov r3,#4",
     "mixed": "mov r0,#4\nadds r1,r0,#1\ncmp r1,#5\naddeq r2,r1,#1\nadd r3,r2,#2\nadd r3,r3,#4\nmov r4,r3\nb 1f\nmov r4,#0\n1: nop",
     "switch": "adr r0,1f\nadd r0,r0,#1\nadr r1,2f\nbx r0\n.thumb\n1: adds r2,#1\nbx r1\n.arm\n2: mov r3,#3\nmov r4,#4\nmov r5,#5\nmov r6,#6",
+    "c_arm": "mov r0,#37\nmov r1,#64\nbl mix",
+    "c_thumb": "mov r0,#37\nmov r1,#64\nblx mix",
     "patch": "adr r0,1f\nmovw r1,#0x402a\nmovt r1,#0xe3a0\nstr r1,[r0]\ndsb sy\nisb sy\nb 1f\nnop\n1: mov r4,#1",
     "vfp": "mov r0,#0x3f800000\nvmov s0,r0\nvmov s1,r0\n.rept 24\nvadd.f32 s1,s1,s0\nvmov r2,s1\n.endr",
 }
@@ -81,8 +83,14 @@ def golden():
     manifest = {}
     for name, body in cases.items():
         Path("test.S").write_text(".syntax unified\n.arm\n.global _start\n_start:\n"+body+"\nhalt: b halt\n")
+        objects=[]
+        if name.startswith("c_"):
+            mode="-mthumb" if name=="c_thumb" else "-marm"
+            run("arm-none-eabi-gcc","-mcpu=cortex-a9",mode,"-O2","-ffreestanding",
+                "-c","../mix.c","-o","mix.o")
+            objects.append("mix.o")
         run("arm-none-eabi-gcc","-nostdlib","-mcpu=cortex-a9","-mfpu=vfpv3-d16",
-            "-Wl,-Ttext=0x40000000","test.S","-o",name+".elf")
+            "-Wl,-Ttext=0x40000000","test.S",*objects,"-o",name+".elf")
         run("arm-none-eabi-objcopy","-O","binary",name+".elf","test.bin")
         binary = Path("test.bin").read_bytes()
         with open(name+".hex","w") as f:

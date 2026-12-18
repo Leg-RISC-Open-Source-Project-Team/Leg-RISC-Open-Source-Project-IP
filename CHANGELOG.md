@@ -4,6 +4,10 @@
 
 ---
 
+## Leg2026-23 · 2026-12-18
+
+Max9Performance 和 Max9Ultra 的 ROB 分别扩至 32 和 64 项。补充 [17 组锁步、异常回滚、分支与访存实测、Max0Plus 综合](verification/legv7max/)。同步 Max0Performance Cortex-A7 锁步数据，26 套全部通过。
+
 ## Leg2026-20 · 2026-12-18
 
 新增 Max0Plus、Max9Performance 和 Max9Ultra，提供逐指令锁步和 IPC 测试。LegSCU 增加待写冲突检测。系统平台、固件与板级工程迁至 [SoC](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC)。

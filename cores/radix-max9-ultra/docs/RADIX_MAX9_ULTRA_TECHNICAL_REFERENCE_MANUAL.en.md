@@ -11,11 +11,11 @@
 | Profile | `Legv7Max` (A32 + T16/T32 Thumb-2 + VFPv3-D16 + VMSAv7 MMU) |
 | 128-bit Frontend | 4-wide A32 integer decode & retire on same-page eligible packets; 2-wide fallback for Thumb/complex ops |
 | BPU & Prefetch | Compact TAGE (hist 4/12/36/96) · 8×16B target-priority prefetch buffer |
-| OoO Backend | 16-entry ROB · 4 depth-6 issue queues · **up to 6-issue / 4-retire** (`4.00 IPC` peak) |
+| OoO Backend | 64-entry ROB · 4 depth-6 issue queues · **up to 6-issue / 4-retire** (`4.00 IPC` peak) |
 
 ## Measured IPC & QEMU Lockstep (XSIM + QEMU Cortex-A9)
 
-All 10 suites (**3,034 / 3,034 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):
+All 17 suites (**4,176 / 4,176 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):
 
 | Benchmark | Insts | Cycles | Measured IPC | Max Retire | Max Issue |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -26,7 +26,14 @@ All 10 suites (**3,034 / 3,034 instructions**) matched QEMU zero-diff ([results.
 | `pattern` | 529 | 309 | **1.71** | 2 | 3 |
 | `branch` | 385 | 199 | **1.93** | 2 | 2 |
 | `memory` | 122 | 219 | **0.56** | 2 | 2 |
-| `multiply` | 130 | 131 | **0.99** | 2 | 2 |
+| `multiply` | 130 | 131 | **0.99** | 2 | 3 |
 | `thumb` | 101 | 126 | **0.80** | 2 | 3 |
+| `fill` | 194 | 388 | **0.50** | 1 | 2 |
+| `page` | 5 | 8 | **0.62** | 2 | 3 |
+| `mixed` | 9 | 12 | **0.75** | 2 | 3 |
+| `switch` | 10 | 14 | **0.71** | 2 | 2 |
+| `c_arm` | 458 | 336 | **1.36** | 2 | 3 |
+| `c_thumb` | 458 | 457 | **1.00** | 2 | 3 |
+| `patch` | 8 | 19 | **0.42** | 1 | 2 |
 | `vfp` | 51 | 107 | **0.48** | 1 | 2 |
-| **10-Suite Total** | **3034** | **1843** | **1.65** | — | — |
+| **17-Suite Total** | **4176** | **3077** | **1.36** | — | — |

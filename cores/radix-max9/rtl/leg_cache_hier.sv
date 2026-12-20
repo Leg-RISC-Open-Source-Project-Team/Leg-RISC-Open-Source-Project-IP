@@ -10,8 +10,8 @@
 //   - 4-way set-associative across every enabled level (8-byte dual-word I-fetch
 //     granularity in L1I; 4-byte word granularity in L1D / L2 / L3).
 //   - Packed per-way valid bitvectors -> 1-cycle reset and 1-cycle invalidation
-//     without resetting data/tag SRAM arrays (FPGA & ASIC SRAM-friendly, fast on
-//     Verilator 5.006 even at L3_KB = 1024).
+//     without resetting data/tag SRAM arrays (FPGA & ASIC SRAM-friendly, fast
+//     in simulation even at L3_KB = 1024).
 //   - Coherent write-through update / sub-word invalidation + SMP snoop invalidation.
 //
 // SPDX-License-Identifier: Apache-2.0

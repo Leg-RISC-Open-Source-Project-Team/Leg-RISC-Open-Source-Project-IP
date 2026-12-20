@@ -4,7 +4,7 @@
 
 # Leg RISC — 处理器与多核互联 IP 核
 
-10 款 SystemVerilog 处理器核与 2 款多核互联 IP。系统集成、固件和实板工程见 SoC 仓库。
+10 款 SystemVerilog 处理器核与 3 款多核互联 IP。系统集成、固件和实板工程见 SoC 仓库。
 
 **简体中文** · [English](./README.en.md) · [日本語](./README.ja.md) · [工作组首页](https://github.com/Leg-RISC-Open-Source-Project-Team) · [ISA 仓库](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA) · [SoC](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC)
 
@@ -79,6 +79,7 @@ make lockstep
 | :--- | :--- | :--- | :--- | :--- |
 | [**LegFabric-MC**](./cores/leg-fabric-mc/) | 2–8 核共享互联 | 4 体交织 SRAM + 原子锁 + IPI | Zynq-7020 4 核 E3 实板通过（92% LUT） | [中](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | [**LegSCU**](./cores/leg-scu/) | 1–8 核一致性 SCU | 1 拍 D$ 侦听失效 + 全局独占监控 | 仿真通过（8 核 512/512 STREX，4 核 4,540 次侦听） | [中](./cores/leg-scu/docs/LEG_SCU_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/leg-scu/docs/LEG_SCU_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/leg-scu/docs/LEG_SCU_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**LegSLC**](./cores/leg-slc/) | 1–8 主共享 L3 SLC | 可配容量写回 + 旁路 + 1 拍侦听 | Verilator 严格模式 / XSIM 通过（106 命中，79 脏写回，117 侦听） | [中](./cores/leg-slc/docs/LEG_SLC_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/leg-slc/docs/LEG_SLC_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/leg-slc/docs/LEG_SLC_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 ---
 
@@ -88,7 +89,7 @@ make lockstep
 
 | Max0Plus | Max9Performance | Max9Ultra |
 | ---: | ---: | ---: |
-| 308,830 | 377,393 | 377,102 |
+| 308,830 | 331,663（`armv7ve` 328,879） | 331,368（`armv7ve` 328,846） |
 
 ¹ Max0Plus 的面积数据来自浮点流水线改动前的独立综合。
 

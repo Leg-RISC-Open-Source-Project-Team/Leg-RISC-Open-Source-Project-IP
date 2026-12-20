@@ -1,0 +1,25 @@
+{
+  "name": "LegSLC",
+  "version": "Leg2026-24",
+  "license": "Apache-2.0",
+  "fusesoc_vlnv": "leg:interconnect:leg_slc:1.0.0",
+  "masters_supported": "1..8",
+  "top_module": "leg_slc",
+  "rtl_files": [
+    "rtl/leg_slc.sv"
+  ],
+  "tb_files": [
+    "tb/tb_leg_slc.sv"
+  ],
+  "default_parameters": {
+    "NUM_MASTERS": 4,
+    "SLC_KB": 256,
+    "WAYS": 4,
+    "LINE_BYTES": 32,
+    "CACHEABLE_HI4": "4'h4"
+  },
+  "verification": {
+    "standalone_tb": "tb/tb_leg_slc.sv (4-master 16 KiB 4-way 32B-line: CONFIG MMIO, cold fill, cross-master hit, partial byte-enable write + snoop broadcast, 4-way conflict dirty eviction writeback, non-cacheable MMIO bypass, 200-op randomized stress with downstream backpressure, full Clean+Invalidate flush & 64 KiB DRAM bit-exact check — PASS hits=106 misses=103 evictions=79 snoops=117)",
+    "strict_lint": "Verilator -Werror-WIDTH -Werror-LATCH — 0 warnings, 0 errors"
+  }
+}

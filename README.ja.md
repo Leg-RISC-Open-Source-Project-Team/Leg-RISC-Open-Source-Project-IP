@@ -4,7 +4,7 @@
 
 # Leg RISC — プロセッサとマルチコア相互接続 IP
 
-SystemVerilog プロセッサ 10 種と相互接続 IP 2 種。システム統合、ファームウェア、ボード設計は SoC リポジトリにあります。
+SystemVerilog プロセッサ 10 種と相互接続 IP 3 種。システム統合、ファームウェア、ボード設計は SoC リポジトリにあります。
 
 [简体中文](./README.md) · [English](./README.en.md) · **日本語** · [組織ホーム](https://github.com/Leg-RISC-Open-Source-Project-Team) · [ISA リポジトリ](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA) · [SoC](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC)
 
@@ -79,6 +79,7 @@ make lockstep
 | :--- | :--- | :--- | :--- | :--- |
 | [**LegFabric-MC**](./cores/leg-fabric-mc/) | 2–8 コア共有接続 | 4 バンク SRAM + ロック + IPI | Zynq-7020 4 コア E3 実機通過（92% LUT） | [中](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | [**LegSCU**](./cores/leg-scu/) | 1–8 コア一貫性 SCU | 1 周期 D$ スヌープ + 排他監視 | シミュ通過（8 コア 512/512 STREX、4,540 回スヌープ） | [中](./cores/leg-scu/docs/LEG_SCU_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/leg-scu/docs/LEG_SCU_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/leg-scu/docs/LEG_SCU_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**LegSLC**](./cores/leg-slc/) | 1–8 マスタ共有 L3 SLC | 可変容量 WB + バイパス + 1 周期スヌープ | Verilator 厳格 / XSIM 通過（106 ヒット、79 書き戻し、117 スヌープ） | [中](./cores/leg-slc/docs/LEG_SLC_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/leg-slc/docs/LEG_SLC_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/leg-slc/docs/LEG_SLC_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 ---
 
@@ -88,7 +89,7 @@ make lockstep
 
 | Max0Plus | Max9Performance | Max9Ultra |
 | ---: | ---: | ---: |
-| 308,830 | 377,393 | 377,102 |
+| 308,830 | 331,663（`armv7ve` 328,879） | 331,368（`armv7ve` 328,846） |
 
 ¹ Max0Plus の面積は浮動小数点パイプライン変更前の単体合成値です。
 

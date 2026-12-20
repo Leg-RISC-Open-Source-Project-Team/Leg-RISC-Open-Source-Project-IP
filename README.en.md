@@ -4,7 +4,7 @@
 
 # Leg RISC — Processor and interconnect IP
 
-Ten SystemVerilog processor cores and two interconnect IPs. System integration, firmware and board projects live in the SoC repository.
+Ten SystemVerilog processor cores and three interconnect IPs. System integration, firmware and board projects live in the SoC repository.
 
 [简体中文](./README.md) · **English** · [日本語](./README.ja.md) · [Org Home](https://github.com/Leg-RISC-Open-Source-Project-Team) · [ISA Repo](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-ISA) · [SoC](https://github.com/Leg-RISC-Open-Source-Project-Team/Leg-RISC-Open-Source-Project-SoC)
 
@@ -79,6 +79,7 @@ make lockstep
 | :--- | :--- | :--- | :--- | :--- |
 | [**LegFabric-MC**](./cores/leg-fabric-mc/) | 2–8 Core Fabric | 4-bank SRAM + spinlocks + IPI | Zynq-7020 4-core E3 passed (92% LUT) | [ZH](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/leg-fabric-mc/docs/LEGFABRIC_MC_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 | [**LegSCU**](./cores/leg-scu/) | 1–8 Core SCU | 1-cycle D$ snoop + exclusive mon | Sim passed (8C 512/512 STREX, 4,540 snoops) | [ZH](./cores/leg-scu/docs/LEG_SCU_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/leg-scu/docs/LEG_SCU_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/leg-scu/docs/LEG_SCU_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**LegSLC**](./cores/leg-slc/) | 1–8 Master L3 SLC | Configurable WB + bypass + 1-cycle snoop | Verilator strict / XSIM passed (106 hits, 79 evictions, 117 snoops) | [ZH](./cores/leg-slc/docs/LEG_SLC_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/leg-slc/docs/LEG_SLC_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/leg-slc/docs/LEG_SLC_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 ---
 
@@ -88,7 +89,7 @@ All three new cores compare 260 KiB byte by byte and record CRC32. Trap tests in
 
 | Max0Plus | Max9Performance | Max9Ultra |
 | ---: | ---: | ---: |
-| 308,830 | 377,393 | 377,102 |
+| 308,830 | 331,663 (`armv7ve` 328,879) | 331,368 (`armv7ve` 328,846) |
 
 ¹ Max0Plus area was measured before the FP pipeline change.
 

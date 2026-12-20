@@ -4,6 +4,15 @@
 
 ---
 
+## [`Leg2026-24`] — 2026-12-20
+
+- **正式独立发布可配置多主共享系统级缓存互联 IP `LegSLC`（[`cores/leg-slc/`](./cores/leg-slc/)）**：
+  - 提供参数化 1–8 主轮转仲裁、`SLC_KB`/`WAYS`/`LINE_BYTES`/`CACHEABLE_HI4` 全配置、写回写分配、非缓存旁路、1 周期对端侦听失效广播与 MMIO 控制/遥测窗（`+0x00..+0x1C`）；
+  - 随包发布 FuseSoC 清单 [`leg_slc.core`](./cores/leg-slc/leg_slc.core)（`leg:interconnect:leg_slc:1.0.0`）、[`RELEASE_MANIFEST.json`](./cores/leg-slc/RELEASE_MANIFEST.json)、中/英/日三语技术参考手册与严格模式自检测试台 `tb_leg_slc.sv`（XSIM 与 Verilator `-Werror-WIDTH -Werror-LATCH` 通过：`hits=106, misses=103, evictions=79, snoops=117`）。
+- **Max9 模块化微架构增强与全系硬件除法放开**：
+  - 独立拆出 `leg_bp_tagescl`（192 位 5 表 TAGE + Loop + GEHL SC + RAS）、`leg_dsb_cache`（2 路 μop 缓存）、`leg_mmu_tlb`（两级 ITLB/DTLB/L2 STLB + ASID）、`leg_cache_hier`（可配 L1/L2/L3，设 `L3_KB=0` 可直连外部 `LegSLC`）与 RISC-V 风格 Radix-4 + CLZ 硬件除法器 `leg_fast_div`（1 拍快速路径，均值 6.62 拍、最差 17 拍）；
+  - 默认 `PATENT_EPOCH=2026` 放开 Max 系列 A32/Thumb-2 `SDIV`/`UDIV`，并补齐 14 组零等待/`LEG_SYNC=1`/`LEG_OOO=1` CoreMark 实测及 Cortex-A5/A7/A9/A17 脏环境对比（见 [benchmark/README.md](verification/legv7max/benchmark/README.md)）。
+
 ## Leg2026-23 · 2026-12-18
 
 Max9Performance 和 Max9Ultra 的 ROB 分别扩至 32 和 64 项。补充 [19 组锁步、异常回滚、分支与访存实测、Max0Plus 综合](verification/legv7max/)。同步 Max0Performance Cortex-A7 锁步数据，26 套全部通过。

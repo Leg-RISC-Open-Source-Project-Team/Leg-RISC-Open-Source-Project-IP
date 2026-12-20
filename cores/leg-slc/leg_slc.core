@@ -1,0 +1,21 @@
+CAPI=2:
+name: leg:interconnect:leg_slc:1.0.0
+description: Clean-Room Parameterizable 1..8 Master System-Level Cache Interconnect IP (LegSLC / Shared L3 SLC) — Write-Back / Write-Allocate, Non-Cacheable Bypass, 1-Cycle Peer Snoop Broadcast & MMIO Control/Telemetry
+
+filesets:
+  rtl:
+    files:
+      - rtl/leg_slc.sv
+    file_type: systemVerilogSource
+  tb:
+    files:
+      - tb/tb_leg_slc.sv
+    file_type: systemVerilogSource
+
+targets:
+  default:
+    filesets: [rtl]
+    toplevel: leg_slc
+  sim:
+    filesets: [rtl, tb]
+    toplevel: tb_leg_slc

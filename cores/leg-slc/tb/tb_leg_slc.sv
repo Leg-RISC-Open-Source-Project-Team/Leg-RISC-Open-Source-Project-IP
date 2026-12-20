@@ -162,7 +162,7 @@ module tb_leg_slc;
             we    = rng[2];
             be    = (rng[6:3] == 4'd0) ? 4'hF : rng[6:3];
             // Keep addresses across 8 sets x 8 ways to stress hits, misses & evictions
-            addr  = 32'h4000_0000 | {16'd0, rng[14:12], 5'd0, rng[11:9], rng[8:7], 2'b00};
+            addr  = 32'h4000_0000 | {17'd0, rng[14:12], 5'd0, rng[11:9], rng[8:7], 2'b00};
             wdata = rng ^ 32'hFACE_B00C;
             do_req(mid, we, be, addr, wdata, rv);
             if (we) begin

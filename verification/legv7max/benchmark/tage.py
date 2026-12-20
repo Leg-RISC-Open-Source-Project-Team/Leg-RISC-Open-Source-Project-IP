@@ -11,7 +11,7 @@ work.mkdir(exist_ok=True)
 os.chdir(work)
 rtl=root.parents[1]/"cores/radix-max9/rtl"
 names=["legv7_pkg","legv7_alu_shifter","legv7_a32_decoder","legv7_t32_decoder",
-       "legv7_vfp_unit","leg_bp_tagescl","leg_dsb_cache","leg_mmu_tlb",
+       "legv7_vfp_unit","leg_fast_div","leg_bp_tagescl","leg_dsb_cache","leg_mmu_tlb",
        "leg_cache_hier","max9_core"]
 run("xvlog","-sv",*[str(rtl/(n+".sv")) for n in names],str(root/"benchmark/tb_tage.sv"))
 run("xelab","tb_tage","-s","tage")

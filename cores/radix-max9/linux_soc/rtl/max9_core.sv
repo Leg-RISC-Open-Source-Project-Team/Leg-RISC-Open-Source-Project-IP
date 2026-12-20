@@ -384,20 +384,20 @@ module max9_core
     logic [31:0] pc_slot1, pc_after_s1;
     logic        slot1_fetch_valid;
 
-    legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(PATENT_EPOCH >= 2032), .ALLOW_VFP(1'b1)) u_a32_0 (
+    legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(1'b1), .ALLOW_VFP(1'b1)) u_a32_0 (
         .instr(if_word0), .pc(fetch_pc), .cin(cpsr_nzcv[1]), .uop(dec_a32_0)
     );
-    legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(PATENT_EPOCH >= 2032), .ALLOW_VFP(1'b1)) u_a32_1 (
+    legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(1'b1), .ALLOW_VFP(1'b1)) u_a32_1 (
         .instr(if_word1), .pc(fetch_pc + 32'd4), .cin(cpsr_nzcv[1]), .uop(dec_a32_1)
     );
-    legv7_t32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(PATENT_EPOCH >= 2032), .ALLOW_VFP(1'b1)) u_t32_0 (
+    legv7_t32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(1'b1), .ALLOW_VFP(1'b1)) u_t32_0 (
         .hw0(t_hw0_s0), .hw1(t_hw1_s0), .pc(fetch_pc), .it_state(cpsr_it), .cin(cpsr_nzcv[1]), .uop(dec_t32_0)
     );
 
     assign fe_uop0  = cpsr_t ? dec_t32_0 : dec_a32_0;
     assign pc_slot1 = fetch_pc + (cpsr_t ? (fe_uop0.is_32bit ? 32'd4 : 32'd2) : 32'd4);
 
-    legv7_t32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(PATENT_EPOCH >= 2032), .ALLOW_VFP(1'b1)) u_t32_1 (
+    legv7_t32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(1'b1), .ALLOW_VFP(1'b1)) u_t32_1 (
         .hw0(t_hw0_s1), .hw1(t_hw1_s1), .pc(pc_slot1), .it_state(8'h00), .cin(cpsr_nzcv[1]), .uop(dec_t32_1)
     );
 
@@ -559,7 +559,7 @@ module max9_core
             logic [2:0] idx;
             idx = rob_head + k[2:0];
             if (k < rob_count && rob[idx].busy && !rob[idx].ready && !rob[idx].issued) begin
-                if ((rob[idx].uop.uclass inside {UOP_MUL, UOP_MULL}) &&
+                if ((rob[idx].uop.uclass inside {UOP_MUL, UOP_MULL, UOP_DIV}) &&
                     rob[idx].rn_rdy && rob[idx].rm_rdy && rob[idx].ra_rdy && rob[idx].flg_rdy && !slow_sel_valid) begin
                     slow_sel_valid = 1'b1;
                     slow_sel_idx   = idx;
@@ -576,7 +576,7 @@ module max9_core
     logic [31:0] slow_mul_res, slow_mul_hi;
     logic [3:0]  slow_mul_nzcv;
     logic        slow_mul_q;
-    legv7_alu_shifter #(.ENABLE_MUL(1'b1), .ENABLE_DIV(1'b0)) u_slow_mul (
+    legv7_alu_shifter #(.ENABLE_MUL(1'b1), .ENABLE_DIV(1'b1)) u_slow_mul (
         .uop(rob[slow_sel_idx].uop), .rn_val(rob[slow_sel_idx].rn_val), .rm_val(rob[slow_sel_idx].rm_val),
         .ra_val(rob[slow_sel_idx].ra_val), .nzcv_in(rob[slow_sel_idx].flg_val), .q_in(cpsr_q),
         .res_out(slow_mul_res), .res_hi_out(slow_mul_hi), .nzcv_out(slow_mul_nzcv), .q_out(slow_mul_q)

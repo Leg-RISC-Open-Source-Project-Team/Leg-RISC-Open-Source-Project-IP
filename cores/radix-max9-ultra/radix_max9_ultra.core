@@ -8,6 +8,7 @@ filesets:
       - ../radix-max9/rtl/legv7_a32_decoder.sv
       - ../radix-max9/rtl/legv7_t32_decoder.sv
       - ../radix-max9/rtl/legv7_vfp_unit.sv
+      - ../radix-max9/rtl/leg_fast_div.sv
       - ../radix-max9/rtl/leg_bp_tagescl.sv
       - ../radix-max9/rtl/leg_dsb_cache.sv
       - ../radix-max9/rtl/leg_mmu_tlb.sv

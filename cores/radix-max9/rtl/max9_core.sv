@@ -440,13 +440,13 @@ module max9_core
     logic [31:0] pc_slot1, pc_after_s1;
     logic        slot1_fetch_valid;
 
-    legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(PATENT_EPOCH >= 2032), .ALLOW_VFP(1'b1)) u_a32_0 (
+    legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(1'b1), .ALLOW_VFP(1'b1)) u_a32_0 (
         .instr(if_word0), .pc(fetch_pc), .cin(cpsr_nzcv[1]), .uop(dec_a32_0)
     );
-    legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(PATENT_EPOCH >= 2032), .ALLOW_VFP(1'b1)) u_a32_1 (
+    legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(1'b1), .ALLOW_VFP(1'b1)) u_a32_1 (
         .instr(if_word1), .pc(fetch_pc + 32'd4), .cin(cpsr_nzcv[1]), .uop(dec_a32_1)
     );
-    legv7_t32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(PATENT_EPOCH >= 2032), .ALLOW_VFP(1'b1)) u_t32_0 (
+    legv7_t32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(1'b1), .ALLOW_VFP(1'b1)) u_t32_0 (
         .hw0(t_hw0_s0), .hw1(t_hw1_s0), .pc(fetch_pc), .it_state(cpsr_it), .cin(cpsr_nzcv[1]), .uop(dec_t32_0)
     );
 
@@ -457,7 +457,7 @@ module max9_core
     end
     assign live_pc_slot1 = fetch_pc + (cpsr_t ? (live_uop0.is_32bit ? 32'd4 : 32'd2) : 32'd4);
 
-    legv7_t32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(PATENT_EPOCH >= 2032), .ALLOW_VFP(1'b1)) u_t32_1 (
+    legv7_t32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(1'b1), .ALLOW_VFP(1'b1)) u_t32_1 (
         .hw0(t_hw0_s1), .hw1(t_hw1_s1), .pc(live_pc_slot1), .it_state(8'h00), .cin(cpsr_nzcv[1]), .uop(dec_t32_1)
     );
 
@@ -468,9 +468,9 @@ module max9_core
 
     // Ultra adds two narrow A32 lanes for 4-wide dispatch/DSB caching.
     if (ULTRA) begin : wide_decode
-        legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH)) d2 (
+        legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(1'b1)) d2 (
             .instr(if_word2), .pc(fetch_pc+8), .cin(cpsr_nzcv[1]), .uop(live_extra0));
-        legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH)) d3 (
+        legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(1'b1)) d3 (
             .instr(if_word3), .pc(fetch_pc+12), .cin(cpsr_nzcv[1]), .uop(live_extra1));
     end else begin : narrow_decode
         assign live_extra0 = '0;
@@ -1021,9 +1021,8 @@ module max9_core
     } mem_fsm_e;
 
     mem_fsm_e    mem_state;
-    logic [31:0] div_rem, div_quot, div_den;
-    logic div_neg;
-    logic [4:0] div_left;
+    logic        div_start_w, div_busy, div_done;
+    logic [31:0] div_quot_out, div_rem_out;
     logic [31:0] ptw_va;
     logic [3:0]  ptw_l1_domain;
     logic [15:0] multi_mask;
@@ -1062,6 +1061,30 @@ module max9_core
     assign tlb_d_is_store = (mem_state == MEM_MULTI_RUN) ? !multi_is_load : head_is_store;
 
     wire hold_store = SMP && dbus_req && dbus_we && !dbus_ready;
+
+    // RISC-V-inspired Radix-4 + CLZ early-out hardware divider (SDIV / UDIV)
+    assign div_start_w = !hold_store && (mem_state == MEM_IDLE) &&
+                         (rob_count > 4'd0) && rob[rob_head].busy &&
+                         !rob[rob_head].ready && !rob[rob_head].issued &&
+                         rob[rob_head].rn_rdy && rob[rob_head].rm_rdy &&
+                         rob[rob_head].ra_rdy && rob[rob_head].flg_rdy &&
+                         !rob[rob_head].uop.illegal && !rob[rob_head].uop.quarantined &&
+                         eval_cond(rob[rob_head].uop.cond, rob[rob_head].flg_val) &&
+                         (rob[rob_head].uop.uclass == UOP_DIV);
+
+    leg_fast_div u_fast_div (
+        .clk       (clk),
+        .rst_n     (rst_n),
+        .flush     (ras_flush_r),
+        .start     (div_start_w),
+        .is_signed (rob[rob_head].uop.is_signed),
+        .dividend  (rob[rob_head].rn_val),
+        .divisor   (rob[rob_head].rm_val),
+        .busy      (div_busy),
+        .done      (div_done),
+        .quot_out  (div_quot_out),
+        .rem_out   (div_rem_out)
+    );
 
     // Combinational PTW Refill into u_tlb (L1 ITLB/DTLB + unified L2 STLB)
     always_comb begin
@@ -1940,18 +1963,10 @@ module max9_core
                                         end
                                     end
                                 end
-                            end else if (hu.uclass==UOP_DIV && PATENT_EPOCH>=2032) begin
-                                logic [31:0] a,b;
-                                a=rob[rob_head].rn_val;
-                                b=rob[rob_head].rm_val;
-                                div_quot <= hu.is_signed && a[31] ? -a : a;
-                                div_den <= hu.is_signed && b[31] ? -b : b;
-                                div_neg <= hu.is_signed && (a[31]^b[31]);
-                                div_rem <= 0;
-                                div_left <= 31;
-                                rob[rob_head].issued <= 1;
-                                rob[rob_head].cond_pass <= 1;
-                                mem_state <= DIV_RUN;
+                            end else if (hu.uclass == UOP_DIV) begin
+                                rob[rob_head].issued    <= 1'b1;
+                                rob[rob_head].cond_pass <= 1'b1;
+                                mem_state               <= DIV_RUN;
                             end else if (hu.uclass inside {UOP_MULTI_MEM,UOP_DUAL_MEM}) begin
                                 logic [4:0] nregs;
                                 nregs                   = popcount16(hu.reglist);
@@ -1997,20 +2012,12 @@ module max9_core
                         mem_state <= MEM_IDLE;
                     end
                     DIV_RUN: begin
-                        // Restoring radix-2 division. One subtract and one quotient bit per cycle.
-                        logic [32:0] trial;
-                        logic [31:0] next_q;
-                        trial = {div_rem,div_quot[31]} - {1'b0,div_den};
-                        next_q = {div_quot[30:0],!trial[32]};
-                        div_rem <= trial[32] ? {div_rem[30:0],div_quot[31]} : trial[31:0];
-                        div_quot <= next_q;
-                        div_left <= div_left-1;
-                        if (div_left==0 || div_den==0) begin
-                            cdb3_v = 1;
-                            cdb3_val = div_den==0 ? 0 : (div_neg ? -next_q : next_q);
-                            rob[rob_head].res_lo <= cdb3_val;
-                            rob[rob_head].ready <= 1;
-                            mem_state <= MEM_IDLE;
+                        if (div_done) begin
+                            cdb3_v               = 1'b1;
+                            cdb3_val             = div_quot_out;
+                            rob[rob_head].res_lo <= div_quot_out;
+                            rob[rob_head].ready  <= 1'b1;
+                            mem_state            <= MEM_IDLE;
                         end
                     end
                     MEM_PTW_L1: if (!SYNC_DMEM || !dbus_req) begin

@@ -8,6 +8,7 @@ filesets:
       - rtl/legv7_a32_decoder.sv
       - rtl/legv7_t32_decoder.sv
       - rtl/legv7_vfp_unit.sv
+      - rtl/leg_fast_div.sv
       - rtl/leg_bp_tagescl.sv
       - rtl/leg_dsb_cache.sv
       - rtl/leg_mmu_tlb.sv

@@ -10,7 +10,7 @@ module legv7_a32_decoder
     import legv7_pkg::*;
 #(
     parameter int PATENT_EPOCH = 2026,
-    parameter bit ALLOW_HW_DIV = 1'b1, // 1 in RT4 (2026), 0 in Max9 until epoch 2032
+    parameter bit ALLOW_HW_DIV = 1'b1, // Enabled across E3/RT4/Max cores (0 in v6-M E0/E0Plus)
     parameter bit ALLOW_VFP    = 1'b1  // 1 in Max9
 )(
     input  logic [31:0] instr,

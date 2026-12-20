@@ -53,13 +53,7 @@ module tb_performance;
 `elsif BENCH_OOO
 .OOO_RAM(1),
 `endif
-.PATENT_EPOCH(
-`ifdef DIV_TEST
-2032
-`else
-2026
-`endif
-), .RESET_PC(32'h4000_0000)) dut (
+.PATENT_EPOCH(2026), .RESET_PC(32'h4000_0000)) dut (
 `ifdef ULTRA
         .ibus_rdata2(word2), .ibus_rdata3(word3),
 `endif

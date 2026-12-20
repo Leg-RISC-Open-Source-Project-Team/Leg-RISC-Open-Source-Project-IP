@@ -4,6 +4,14 @@
 
 ---
 
+## [`Leg2026-25`] — 2026-12-20
+
+- **Max9Performance / Max9Ultra 乱序核心三阶段 IPC 大幅提升（`cores/radix-max9/rtl/max9_core.sv`）**：
+  - **Phase 1（前端 / 发射队列 / 重命名）**：BTB 扩至 256 项并支持无条件 A32 `B`/`BL` 零缺失直算目标；`IQ_SIZE` 扩至 12（Perf）/ 16（Ultra）并引入双整数口负载动态分配；解除无条件 `BL` 重命名阻塞并拆离 `UOP_MULTI_MEM`/`UOP_DUAL_MEM`/`UOP_DIV` 预排空约束；数据 Store 不再误清 DSB μop 缓存与预取缓冲；
+  - **Phase 2（统一乱序 LSU + `mem_wb` 基址解耦）**：新增 `rat_hi[0:14]` 与 `cdb3_hi` 副写口，彻底消除无条件前/后变址回写访存的 `base_conflict`（CoreMark 中 `50,118 → 0`）；将投机非队首 Load + Store Buffer 前递扩展至零等待 RAM 与 `LEG_SYNC=1`（1 拍同步 SRAM），并向 `LEG_OOO=1` 同样放开 `mem_wb` 访存；
+  - **Phase 3（Max9Ultra 通用 3–4 宽派发与退休）**：为 `ULTRA=1` 开放通用算术/乘/加载/存储 3–4 宽重命名与退休通道（CoreMark 中 4 宽派发包占比达 31.2%，实测甩开 Performance）；
+  - **实测结果与全量零回退校验**：CoreMark 零等待周期 `Max9Performance` **`331,663 → 207,697`**（**4.82 CM/MHz**，+59.7%，`armv7ve` `207,419`）、`Max9Ultra` **`331,368 → 190,509`**（**5.25 CM/MHz**，+73.9%，`armv7ve` `191,728`）；`LEG_SYNC=1` 同步 SRAM 同步跃升至 **4.35 / 4.41 CM/MHz**（+70.3% / +72.5%）；`LEG_OOO=1` 将 1.86 万条 `mem_wb` Load 纳入真实 3–6 拍乱序读口压测（总读 `41,753 → 60,395`），周期持平（`455,525` / `453,360`）；4 核 QEMU 逐指令锁步（4,272/4,272）、11/11 异常回滚、`lsu.py`/`divide.py`/`tage.py`/14 组 CoreMark 5/5 CRC 全部通过。
+
 ## [`Leg2026-24`] — 2026-12-20
 
 - **正式独立发布可配置多主共享系统级缓存互联 IP `LegSLC`（[`cores/leg-slc/`](./cores/leg-slc/)）**：

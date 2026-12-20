@@ -89,7 +89,7 @@ make lockstep
 
 | Max0Plus | Max9Performance | Max9Ultra |
 | ---: | ---: | ---: |
-| 308,830 | 331,663（`armv7ve` 328,879） | 331,368（`armv7ve` 328,846） |
+| 308,830 | 207,697（`armv7ve` 207,419） | 190,509（`armv7ve` 191,728） |
 
 ¹ Max0Plus 的面积数据来自浮点流水线改动前的独立综合。
 

@@ -178,8 +178,10 @@ module tb_performance;
 
     task automatic run_one(input logic [31:0] halt_pc, input int max_steps);
         int step, guard;
-        logic [31:0] packet_pc[0:3], packet_res[0:3];
-        logic [3:0] packet_rd[0:3];
+        logic [31:0] packet_pc[0:3], packet_res[0:3], packet_hi[0:3], packet_seq[0:3];
+        logic [3:0]  packet_rd[0:3], packet_nzcv[0:3];
+        logic        packet_q[0:3], packet_cpass[0:3];
+        leg_uop_t    packet_uop[0:3];
         logic [31:0] prev_ir, pc0, pc1, mid_psr, cur_psr;
         logic [31:0] mid_r [0:15];
         logic [31:0] cur_r [0:15];
@@ -209,9 +211,15 @@ module tb_performance;
                 for (int k=0;k<4;k++) begin
                     logic [TAG_W-1:0] idx;
                     idx = `ENGINE.rob_head + TAG_W'(k);
-                    packet_pc[k] = `ENGINE.rob[idx].uop.pc;
-                    packet_rd[k] = `ENGINE.rob[idx].uop.rd;
-                    packet_res[k] = `ENGINE.rob[idx].res_lo;
+                    packet_uop[k]   = `ENGINE.rob[idx].uop;
+                    packet_pc[k]    = `ENGINE.rob[idx].uop.pc;
+                    packet_rd[k]    = `ENGINE.rob[idx].uop.rd;
+                    packet_res[k]   = `ENGINE.rob[idx].res_lo;
+                    packet_hi[k]    = `ENGINE.rob[idx].res_hi;
+                    packet_seq[k]   = `ENGINE.rob[idx].seq_pc;
+                    packet_nzcv[k]  = `ENGINE.rob[idx].res_nzcv;
+                    packet_q[k]     = `ENGINE.rob[idx].res_q;
+                    packet_cpass[k] = `ENGINE.rob[idx].cond_pass;
                 end
                 h0 = `ENGINE.rob_head;
                 h1 = `ENGINE.rob_head + TAG_W'(1);
@@ -258,13 +266,33 @@ module tb_performance;
                 width = `ENGINE.perf_instret-prev_ir;
                 if (width>4) $fatal(1,"retirement overflow");
                 prev_ir = `ENGINE.perf_instret;
-                // Wide commit packets contain only unpredicated integer writes.
-                // Use the real architectural snapshot for the last instruction.
-                for (int k=0;k<width-1;k++) begin
-                    mid_r[packet_rd[k]]=packet_res[k];
-                    mid_r[15]=packet_pc[k]+4;
-                    step++;
-                    rec(step,packet_pc[k],mid_r,mid_psr,mid_s,mid_f,k+1);
+                // Reconstruct intermediate states for 3-wide / 4-wide commit packets.
+                // Use the real architectural snapshot for the final instruction.
+                begin
+                    logic [31:0] wr[0:15];
+                    logic [3:0]  w_nzcv;
+                    logic        w_q;
+                    for (int i = 0; i < 15; i++) wr[i] = cur_r[i];
+                    w_nzcv = cur_psr[31:28];
+                    w_q    = cur_psr[27];
+                    for (int k = 0; k < width - 1; k++) begin
+                        leg_uop_t pk;
+                        logic [31:0] w_psr;
+                        pk = packet_uop[k];
+                        if (packet_cpass[k]) begin
+                            if (pk.mem_wb && (pk.uclass inside {UOP_LOAD, UOP_STORE}) &&
+                                !(pk.rd_write && pk.rn == pk.rd) && pk.rn < 4'd15)
+                                wr[pk.rn] = packet_hi[k];
+                            if (pk.rd_write && pk.rd < 4'd15) wr[pk.rd] = packet_res[k];
+                            if (pk.uclass == UOP_MULL && pk.ra < 4'd15) wr[pk.ra] = packet_hi[k];
+                            if (pk.set_flags && !(pk.rd_write && pk.rd == 4'd15)) w_nzcv = packet_nzcv[k];
+                            if (pk.uclass == UOP_MISC || (pk.uclass == UOP_MUL && pk.sub_op == 4)) w_q |= packet_q[k];
+                        end
+                        wr[15] = packet_seq[k];
+                        w_psr  = {w_nzcv, w_q, cur_psr[26:0]};
+                        step++;
+                        rec(step, packet_pc[k], wr, w_psr, mid_s, mid_f, k + 1);
+                    end
                 end
                 sample(cur_r,cur_psr,cur_s,cur_f);
                 step++;

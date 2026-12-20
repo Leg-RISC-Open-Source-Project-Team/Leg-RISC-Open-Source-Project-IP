@@ -85,7 +85,7 @@ initial begin
         !partial || !forwards || reads!=2) $fatal(1,"byte merge");
 
     setup(2);
-    ram[3]=32'hea000003; // cold branch to word 8
+    ram[3]=32'haa000003; // cold conditional taken branch (bge) to word 8
     ram[4]=32'he5903104; // wrong path, returns after redirect
     ram[5]=32'he5801108;
     ram[6]=32'he5904110;

@@ -257,8 +257,10 @@ module leg_cache_hier #(
             for (int w = 0; w < 4; w++) begin
                 l1i_valid[w] <= '0;
                 l1d_valid[w] <= '0;
+                /* verilator lint_off WIDTHCONCAT */
                 l2_valid[w]  <= '0;
                 l3_valid[w]  <= '0;
+                /* verilator lint_on WIDTHCONCAT */
             end
         end else begin
             // Telemetry
@@ -312,8 +314,10 @@ module leg_cache_hier #(
             if (dc_inv_all) begin
                 for (int w = 0; w < 4; w++) begin
                     l1d_valid[w] <= '0;
+                    /* verilator lint_off WIDTHCONCAT */
                     l2_valid[w]  <= '0;
                     l3_valid[w]  <= '0;
+                    /* verilator lint_on WIDTHCONCAT */
                 end
             end else begin
                 // D-side load fill

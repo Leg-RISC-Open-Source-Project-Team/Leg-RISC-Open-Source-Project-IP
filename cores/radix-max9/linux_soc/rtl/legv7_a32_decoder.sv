@@ -75,8 +75,9 @@ module legv7_a32_decoder
             end else if ((instr & 32'hFD30F000) == 32'hF510F000 || (instr & 32'hFD30F000) == 32'hF410F000) begin
                 // PLD / PLDW / PLI cache preload hints -> architectural NOP!
                 uop.uclass = UOP_NOP;
-            end else if ((instr & 32'hFE000000) == 32'hF4000000 && PATENT_EPOCH < 2031) begin
-                // Advanced SIMD (NEON) quarantined in 2026!
+            end else if ((((instr & 32'hFE000000) == 32'hF2000000) ||
+                          ((instr & 32'hFE000000) == 32'hF4000000)) && PATENT_EPOCH < 2031) begin
+                // Advanced SIMD (NEON 0xF2/F3 data-processing & 0xF4 VLD/VST) quarantined until 2031
                 uop.quarantined = 1'b1;
                 uop.illegal     = 1'b1;
             end else begin

@@ -102,7 +102,9 @@ package legv7_pkg;
         VFP_MOV_S2S = 4'd10, // VMOV Sd, Sm
         VFP_MRS     = 4'd11, // VMRS Rt/APSR_nzcv, FPSCR
         VFP_LDR_32  = 4'd12,
-        VFP_STR_32  = 4'd13
+        VFP_STR_32  = 4'd13,
+        VFP_ABS     = 4'd14,
+        VFP_MSR     = 4'd15
     } vfp_op_e;
 
     // Decoded Clean-Room Internal Micro-Op

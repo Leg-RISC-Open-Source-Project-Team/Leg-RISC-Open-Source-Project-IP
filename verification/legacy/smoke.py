@@ -30,7 +30,7 @@ variables = dict(re.findall(r"^(\S+) := (.+)$", (root/"Makefile").read_text(), r
 flags = ["CPU_TOP="+variables["TOP_"+cpu], *defines[cpu]]
 # Keep standalone IP copies in sync without introducing cross-repo includes.
 if cpu in ("radix-rt4","radix-max9"):
-    for unit in ("legv7_alu_shifter.sv","legv7_t32_decoder.sv"):
+    for unit in ("legv7_pkg.sv","legv7_alu_shifter.sv","legv7_a32_decoder.sv","legv7_t32_decoder.sv"):
         ref = root/"cores/radix-embedded3/rtl"/unit
         if ref.read_text() != (root/"cores"/cpu/"rtl"/unit).read_text():
             raise RuntimeError(f"{cpu} diverges from {ref.name}")

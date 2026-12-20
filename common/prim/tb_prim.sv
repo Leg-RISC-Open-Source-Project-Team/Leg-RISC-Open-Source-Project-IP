@@ -55,7 +55,7 @@ module tb_prim;
         while(sent<256) @(negedge clk);
         push=0;
         repeat(32) @(negedge rclk);
-        if(received!=256 || !empty || !stalls) $fatal(1,"FIFO drain");
+        if(received!=256 || !empty || stalls==0) $fatal(1,"FIFO drain");
         $display("PRIM PASS received=%0d stalls=%0d",received,stalls);
         $finish;
     end

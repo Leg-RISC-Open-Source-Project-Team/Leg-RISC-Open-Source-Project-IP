@@ -5,8 +5,8 @@
 | 核 | 单轮周期 ↓ | IPC | 迭代/s/MHz 估算 ↑ |
 | --- | ---: | ---: | ---: |
 | Max0Plus | 308,830 | 0.957 | 3.238 |
-| Max9Performance | 377,393 | 0.783 | 2.650 |
-| Max9Ultra | 377,102 | 0.784 | 2.652 |
+| Max9Performance | 331,981 | 0.891 | 3.012 |
+| Max9Ultra | 331,671 | 0.891 | 3.015 |
 
 Arm GCC 14.2.1，`-O2 -marm -march=armv7-a -mtune=cortex-a9 -mfloat-abi=soft`。三核使用同一份镜像，包含 SMULBB、SMLABB、UXTH 和 Thumb 除法例程。性能种子 0、0、0x66，数据集 2,000 B。计时从 start_time 写入 1 到 stop_time 写入 2。五项 CRC 依次为 `e9f5 e714 1fd7 8e3a e714`。估算值取一百万除以单轮周期，未达到正式 CoreMark 的 10 秒要求。
 
@@ -43,7 +43,9 @@ python verification/legv7max/benchmark/tage.py
 
 | 乱序读回归 | 单轮周期 | 总读请求 | 完整转发 | 冲刷后丢弃 | CRC |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Max9Performance | 448,918 | 39,671 | 206 | 670 | 5/5 |
-| Max9Ultra | 504,055 | 39,684 | 206 | 684 | 5/5 |
+| Max9Performance | 402,933 | 40,108 | 209 | 1,006 | 5/5 |
+| Max9Ultra | 457,718 | 40,735 | 208 | 1,555 | 5/5 |
+
+设置 `LEG_SYNC=1`（1 拍同步数据 SRAM，非读拍输出 `'x`）下，`Max9Performance` 为 `391,865` 拍、`Max9Ultra` 为 `391,538` 拍，均 5/5 CRC 通过。
 
 读请求、转发和丢弃统计覆盖整个仿真。两核可用 ID 范围不同，读延迟分布也不同。这组数据只检查正确性，不用于比较加速比。CoreMark 未触发部分命中，另用 STRB、STRH 和 LDR 的定向用例检查字节合并。

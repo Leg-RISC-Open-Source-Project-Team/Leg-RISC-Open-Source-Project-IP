@@ -20,6 +20,8 @@
 
 module max9_core
     import legv7_pkg::*;
+    import leg_bp_pkg::*;
+    import leg_tlb_pkg::*;
 #(
     parameter int PATENT_EPOCH = 2026,
     parameter logic [31:0] RESET_PC = 32'h0000_0000,
@@ -30,7 +32,17 @@ module max9_core
     parameter int ROB_ENTRIES = ULTRA ? 64 : (PERFORMANCE ? 32 : 8),
     parameter bit SYNC_DMEM = 0,
     parameter bit OOO_RAM = 0,
-    parameter logic [31:0] RAM_BASE = 32'h40000000
+    parameter logic [31:0] RAM_BASE = 32'h40000000,
+    parameter int L1I_KB = ULTRA ? 32 : (PERFORMANCE ? 16 : 1),
+    parameter int L1D_KB = ULTRA ? 32 : (PERFORMANCE ? 16 : 1),
+    parameter int L2_KB = ULTRA ? 256 : (PERFORMANCE ? 128 : 0),
+    parameter int L3_KB = ULTRA ? 1024 : (PERFORMANCE ? 256 : 0),
+    parameter int ITLB_ENTRIES = ULTRA ? 32 : (PERFORMANCE ? 16 : 8),
+    parameter int DTLB_ENTRIES = ULTRA ? 32 : (PERFORMANCE ? 16 : 8),
+    parameter int STLB_SETS = ULTRA ? 64 : (PERFORMANCE ? 32 : 0),
+    parameter int DSB_SETS = ULTRA ? 32 : 16,
+    parameter int RAS_DEPTH = ULTRA ? 16 : 8,
+    parameter int SB_ENTRIES = ULTRA ? 16 : (PERFORMANCE ? 8 : 4)
 )(
     input  logic        clk,
     input  logic        rst_n,
@@ -146,6 +158,7 @@ module max9_core
     logic [31:0] cp15_dacr;
     logic [31:0] cp15_dfsr, cp15_ifsr;
     logic [31:0] cp15_dfar, cp15_ifar;
+    logic [31:0] cp15_contextidr;
 
     function automatic logic [31:0] pack_cpsr();
         return {cpsr_nzcv, cpsr_q, cpsr_it[1:0], 9'd0, cpsr_it[7:2], 1'b0, cpsr_a, cpsr_i, cpsr_f, cpsr_t, cpsr_mode};
@@ -252,88 +265,119 @@ module max9_core
     logic [31:0] bp_btb_target [0:(1<<BW)-1];
 
     // =========================================================================
-    // 3. 8-Entry Unified TLB & Direct-Mapped 8-Line L1 I-Cache / D-Cache
+    // 3. Modular Multi-Level TLB (L1 ITLB/DTLB + 4-Way L2 STLB) &
+    //    Parameterizable L1I / L1D / L2 / L3 Cache Hierarchy
     // =========================================================================
-    typedef struct packed {
-        logic        valid;
-        logic        is_section;
-        logic [19:0] vpn;
-        logic [19:0] ppn;
-        logic [3:0]  domain;
-        logic [2:0]  ap;
-        logic        xn;
-    } tlb_entry_t;
-
-    tlb_entry_t  tlb [0:7];
-    logic [2:0]  tlb_repl_ptr;
-
-    logic        ic_valid [0:7];
-    logic [26:0] ic_tag   [0:7];
-    logic [31:0] ic_data0 [0:7];
-    logic [31:0] ic_data1 [0:7];
-
-    logic        dc_valid [0:7];
-    logic [26:0] dc_tag   [0:7];
-    logic [31:0] dc_data  [0:7];
-
-    // Explicit combinational I-Fetch TLB Translation
     logic        if_tlb_hit, if_tlb_fault;
     logic [4:0]  if_fs;
     logic [3:0]  if_dom;
     logic [31:0] if_paddr;
 
-    always_comb begin
-        logic [1:0] dom_ctrl;
-        logic       perm_ok;
-        logic       is_priv;
-        is_priv      = (cpsr_mode != MODE_USR);
-        if_tlb_hit   = 1'b0;
-        if_tlb_fault = 1'b0;
-        if_fs        = 5'd0;
-        if_dom       = 4'd0;
-        if_paddr     = fetch_pc;
+    logic        d_tlb_hit, d_tlb_fault;
+    logic [4:0]  d_tlb_fs;
+    logic [3:0]  d_tlb_dom;
+    logic [31:0] d_tlb_pa;
+    logic [31:0] tlb_d_va;
+    logic        tlb_d_is_store;
+    logic        tlb_refill_valid;
+    logic        ptw_for_ifetch;
+    leg_tlb_entry_t tlb_refill_entry;
+    logic        cp15_tlb_inv_all, cp15_tlb_inv_mva, cp15_tlb_inv_asid;
+    logic [31:0] cp15_tlb_inv_va;
+    logic [7:0]  cp15_tlb_inv_asid_val;
+    logic [31:0] perf_itlb_hits, perf_dtlb_hits, perf_stlb_hits;
 
-        if (!cp15_sctlr[0]) begin
-            if_tlb_hit = 1'b1;
-            if_paddr   = fetch_pc;
-        end else begin
-            for (int i = 0; i < 8; i++) begin
-                if (tlb[i].valid &&
-                    ((tlb[i].is_section && tlb[i].vpn[19:8] == fetch_pc[31:20]) ||
-                     (!tlb[i].is_section && tlb[i].vpn == fetch_pc[31:12]))) begin
-                    if_tlb_hit = 1'b1;
-                    if_dom     = tlb[i].domain;
-                    if_paddr   = tlb[i].is_section ? {tlb[i].ppn[19:8], fetch_pc[19:0]} : {tlb[i].ppn, fetch_pc[11:0]};
-                    dom_ctrl   = (cp15_dacr >> (tlb[i].domain * 2)) & 2'b11;
-                    if (dom_ctrl == 2'b00 || dom_ctrl == 2'b10) begin
-                        if_tlb_fault = 1'b1;
-                        if_fs        = tlb[i].is_section ? 5'b01001 : 5'b01011;
-                    end else if (dom_ctrl == 2'b01) begin
-                        if (tlb[i].xn) begin
-                            if_tlb_fault = 1'b1;
-                            if_fs        = tlb[i].is_section ? 5'b01101 : 5'b01111;
-                        end else begin
-                            case (tlb[i].ap)
-                                3'b000: perm_ok = 1'b0;
-                                3'b001, 3'b101: perm_ok = is_priv;
-                                default: perm_ok = 1'b1;
-                            endcase
-                            if (!perm_ok) begin
-                                if_tlb_fault = 1'b1;
-                                if_fs        = tlb[i].is_section ? 5'b01101 : 5'b01111;
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
+    leg_mmu_tlb #(
+        .ITLB_ENTRIES (ITLB_ENTRIES),
+        .DTLB_ENTRIES (DTLB_ENTRIES),
+        .STLB_SETS    (STLB_SETS)
+    ) u_tlb (
+        .clk               (clk),
+        .rst_n             (rst_n),
+        .mmu_en            (cp15_sctlr[0]),
+        .dacr              (cp15_dacr),
+        .cur_asid          (cp15_contextidr[7:0]),
+        .is_priv           (cpsr_mode != MODE_USR),
+        .if_va             (fetch_pc),
+        .if_hit            (if_tlb_hit),
+        .if_fault          (if_tlb_fault),
+        .if_fs             (if_fs),
+        .if_dom            (if_dom),
+        .if_pa             (if_paddr),
+        .d_va              (tlb_d_va),
+        .d_is_store        (tlb_d_is_store),
+        .d_hit             (d_tlb_hit),
+        .d_fault           (d_tlb_fault),
+        .d_fs              (d_tlb_fs),
+        .d_dom             (d_tlb_dom),
+        .d_pa              (d_tlb_pa),
+        .refill_valid      (tlb_refill_valid),
+        .refill_for_ifetch (ptw_for_ifetch),
+        .refill_entry      (tlb_refill_entry),
+        .inv_all           (cp15_tlb_inv_all),
+        .inv_mva           (cp15_tlb_inv_mva),
+        .inv_va            (cp15_tlb_inv_va),
+        .inv_asid          (cp15_tlb_inv_asid),
+        .inv_asid_val      (cp15_tlb_inv_asid_val),
+        .perf_itlb_hits    (perf_itlb_hits),
+        .perf_dtlb_hits    (perf_dtlb_hits),
+        .perf_stlb_hits    (perf_stlb_hits)
+    );
 
     assign ibus_paddr = {if_paddr[31:2], 2'b00};
 
-    logic        ic_hit;
+    logic        ic_hit, dc_hit;
+    logic [31:0] ic_rdata0, ic_rdata1, dc_rdata;
+    logic        ic_fill_en, cp15_ic_inv_all;
+    logic        dc_fill_en_r;
+    logic [31:0] dc_fill_pa_r, dc_fill_data_r;
+    logic        cp15_dc_inv_all, cp15_dc_inv_line;
+    logic [31:2] cp15_dc_inv_word;
+    logic [31:0] perf_l1i_hits, perf_l1d_hits, perf_l2_hits, perf_l3_hits;
+
+    wire dc_cache_wr_en = dbus_req && dbus_we && (!SMP || (dbus_ready && dbus_paddr[31:28] == 4'h2));
+    wire dc_cache_inv_all  = (SMP && scu_inv_all) || cp15_dc_inv_all;
+    wire dc_cache_inv_line = (SMP && snoop_valid) || cp15_dc_inv_line;
+    wire [31:2] dc_cache_inv_word = (SMP && snoop_valid) ? snoop_paddr : cp15_dc_inv_word;
+
+    leg_cache_hier #(
+        .L1I_KB (L1I_KB),
+        .L1D_KB (L1D_KB),
+        .L2_KB  (L2_KB),
+        .L3_KB  (L3_KB)
+    ) u_cache (
+        .clk           (clk),
+        .rst_n         (rst_n),
+        .ic_en         (cp15_sctlr[12]),
+        .dc_en         (cp15_sctlr[2]),
+        .ic_paddr      (ibus_paddr),
+        .ic_hit        (ic_hit),
+        .ic_rdata0     (ic_rdata0),
+        .ic_rdata1     (ic_rdata1),
+        .ic_fill_en    (ic_fill_en),
+        .ic_fill_w0    (ibus_rdata0),
+        .ic_fill_w1    (ibus_rdata1),
+        .ic_inv_all    (cp15_ic_inv_all),
+        .dc_paddr      ({d_tlb_pa[31:2], 2'b00}),
+        .dc_hit        (dc_hit),
+        .dc_rdata      (dc_rdata),
+        .dc_fill_en    (dc_fill_en_r),
+        .dc_fill_paddr (dc_fill_pa_r),
+        .dc_fill_data  (dc_fill_data_r),
+        .dc_wr_en      (dc_cache_wr_en),
+        .dc_wr_be      (dbus_be),
+        .dc_wr_paddr   (dbus_paddr),
+        .dc_wr_data    (dbus_wdata),
+        .dc_inv_all    (dc_cache_inv_all),
+        .dc_inv_line   (dc_cache_inv_line),
+        .dc_inv_word   (dc_cache_inv_word),
+        .perf_l1i_hits (perf_l1i_hits),
+        .perf_l1d_hits (perf_l1d_hits),
+        .perf_l2_hits  (perf_l2_hits),
+        .perf_l3_hits  (perf_l3_hits)
+    );
+
     logic [31:0] if_word0, if_word1;
-    assign ic_hit   = cp15_sctlr[12] && ic_valid[if_paddr[5:3]] && (ic_tag[if_paddr[5:3]] == {if_paddr[31:6], if_paddr[2]});
     // Opt-in 16-byte prefetch read port for side-effect-free code memory.
     // Only use flat physical addresses. Demand reads always have priority.
     logic [7:0] pf_valid;
@@ -349,8 +393,8 @@ module max9_core
     function automatic logic [31:0] read_code(input logic [31:0] pa,input logic [31:0] fallback);
         return buffered(pa) ? pf_line[pa[6:4]][32*pa[3:2]+:32] : fallback;
     endfunction
-    assign if_word0 = ic_hit ? ic_data0[if_paddr[5:3]] : read_code(ibus_paddr,ibus_rdata0);
-    assign if_word1 = ic_hit ? ic_data1[if_paddr[5:3]] : read_code(ibus_paddr+4,ibus_rdata1);
+    assign if_word0 = ic_hit ? ic_rdata0 : read_code(ibus_paddr,ibus_rdata0);
+    assign if_word1 = ic_hit ? ic_rdata1 : read_code(ibus_paddr+4,ibus_rdata1);
     assign if_word2 = read_code(ibus_paddr+8,ibus_rdata2);
     assign if_word3 = read_code(ibus_paddr+12,ibus_rdata3);
     always_comb begin
@@ -389,7 +433,10 @@ module max9_core
     end
 
     leg_uop_t dec_a32_0, dec_a32_1, dec_t32_0, dec_t32_1;
+    leg_uop_t live_uop0, live_uop1, live_extra0, live_extra1;
     leg_uop_t fe_uop0, fe_uop1;
+    logic [31:0] live_pc_slot1, live_pc_after_s1;
+    logic        live_slot1_valid;
     logic [31:0] pc_slot1, pc_after_s1;
     logic        slot1_fetch_valid;
 
@@ -405,33 +452,87 @@ module max9_core
 
     // Pair transfers write both destinations in MEM_MULTI_W, never via CDB.
     always_comb begin
-        fe_uop0 = cpsr_t ? dec_t32_0 : dec_a32_0;
-        if (fe_uop0.uclass==UOP_DUAL_MEM) fe_uop0.rd_write = 0;
+        live_uop0 = cpsr_t ? dec_t32_0 : dec_a32_0;
+        if (live_uop0.uclass==UOP_DUAL_MEM) live_uop0.rd_write = 0;
     end
-    assign pc_slot1 = fetch_pc + (cpsr_t ? (fe_uop0.is_32bit ? 32'd4 : 32'd2) : 32'd4);
+    assign live_pc_slot1 = fetch_pc + (cpsr_t ? (live_uop0.is_32bit ? 32'd4 : 32'd2) : 32'd4);
 
     legv7_t32_decoder #(.PATENT_EPOCH(PATENT_EPOCH), .ALLOW_HW_DIV(PATENT_EPOCH >= 2032), .ALLOW_VFP(1'b1)) u_t32_1 (
-        .hw0(t_hw0_s1), .hw1(t_hw1_s1), .pc(pc_slot1), .it_state(8'h00), .cin(cpsr_nzcv[1]), .uop(dec_t32_1)
+        .hw0(t_hw0_s1), .hw1(t_hw1_s1), .pc(live_pc_slot1), .it_state(8'h00), .cin(cpsr_nzcv[1]), .uop(dec_t32_1)
     );
 
-    assign fe_uop1           = cpsr_t ? dec_t32_1 : dec_a32_1;
-    assign pc_after_s1       = pc_slot1 + (cpsr_t ? (fe_uop1.is_32bit ? 32'd4 : 32'd2) : 32'd4);
-    assign slot1_fetch_valid = (pc_slot1[31:12] == fetch_pc[31:12]) &&
-                               ((!cpsr_t) || (!fetch_pc[1]) || (!dec_t32_0.is_32bit && !dec_t32_1.is_32bit));
+    assign live_uop1        = cpsr_t ? dec_t32_1 : dec_a32_1;
+    assign live_pc_after_s1 = live_pc_slot1 + (cpsr_t ? (live_uop1.is_32bit ? 32'd4 : 32'd2) : 32'd4);
+    assign live_slot1_valid = (live_pc_slot1[31:12] == fetch_pc[31:12]) &&
+                              ((!cpsr_t) || (!fetch_pc[1]) || (!dec_t32_0.is_32bit && !dec_t32_1.is_32bit));
 
-    // Dual-Slot gshare + 8-Entry Direct-Mapped BTB Prediction
-    // Ultra adds only two narrow A32 lanes. Unhandled instructions remain
-    // at the next fetch PC for the two general-purpose decoders.
-    leg_uop_t extra_uop [0:1];
+    // Ultra adds two narrow A32 lanes for 4-wide dispatch/DSB caching.
     if (ULTRA) begin : wide_decode
         legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH)) d2 (
-            .instr(if_word2), .pc(fetch_pc+8), .cin(cpsr_nzcv[1]), .uop(extra_uop[0]));
+            .instr(if_word2), .pc(fetch_pc+8), .cin(cpsr_nzcv[1]), .uop(live_extra0));
         legv7_a32_decoder #(.PATENT_EPOCH(PATENT_EPOCH)) d3 (
-            .instr(if_word3), .pc(fetch_pc+12), .cin(cpsr_nzcv[1]), .uop(extra_uop[1]));
-    end else begin
-        assign extra_uop[0] = '0;
-        assign extra_uop[1] = '0;
+            .instr(if_word3), .pc(fetch_pc+12), .cin(cpsr_nzcv[1]), .uop(live_extra1));
+    end else begin : narrow_decode
+        assign live_extra0 = '0;
+        assign live_extra1 = '0;
     end
+
+    // Decoded Stream Buffer (DSB / uop Cache) for Max9Performance & Max9Ultra
+    logic        dsb_hit, dsb_inv_all, dsb_fill_en, dsb_slot1_valid;
+    leg_uop_t    dsb_uop0, dsb_uop1, dsb_extra0, dsb_extra1;
+    logic [31:0] dsb_pc_slot1, dsb_pc_after_s1;
+    logic [31:0] perf_dsb_hits, perf_dsb_misses;
+    leg_uop_t    extra_uop [0:1];
+
+    if (PERFORMANCE) begin : gen_dsb
+        leg_dsb_cache #(.SETS(DSB_SETS), .WIDE(ULTRA)) u_dsb (
+            .clk             (clk),
+            .rst_n           (rst_n),
+            .en              (if_tlb_hit && !if_tlb_fault),
+            .inv_all         (dsb_inv_all),
+            .lookup_pc       (fetch_pc),
+            .cpsr_t          (cpsr_t),
+            .cpsr_it         (cpsr_it),
+            .carry_in        (cpsr_nzcv[1]),
+            .hit             (dsb_hit),
+            .out_uop0        (dsb_uop0),
+            .out_uop1        (dsb_uop1),
+            .out_extra0      (dsb_extra0),
+            .out_extra1      (dsb_extra1),
+            .out_pc_slot1    (dsb_pc_slot1),
+            .out_pc_after_s1 (dsb_pc_after_s1),
+            .out_slot1_valid (dsb_slot1_valid),
+            .fill_en         (dsb_fill_en),
+            .in_uop0         (live_uop0),
+            .in_uop1         (live_uop1),
+            .in_extra0       (live_extra0),
+            .in_extra1       (live_extra1),
+            .in_pc_slot1     (live_pc_slot1),
+            .in_pc_after_s1  (live_pc_after_s1),
+            .in_slot1_valid  (live_slot1_valid),
+            .perf_dsb_hits   (perf_dsb_hits),
+            .perf_dsb_misses (perf_dsb_misses)
+        );
+    end else begin : gen_no_dsb
+        assign dsb_hit         = 1'b0;
+        assign dsb_uop0        = '0;
+        assign dsb_uop1        = '0;
+        assign dsb_extra0      = '0;
+        assign dsb_extra1      = '0;
+        assign dsb_pc_slot1    = 32'd0;
+        assign dsb_pc_after_s1 = 32'd0;
+        assign dsb_slot1_valid = 1'b0;
+        assign perf_dsb_hits   = 32'd0;
+        assign perf_dsb_misses = 32'd0;
+    end
+
+    assign fe_uop0           = dsb_hit ? dsb_uop0        : live_uop0;
+    assign fe_uop1           = dsb_hit ? dsb_uop1        : live_uop1;
+    assign extra_uop[0]      = dsb_hit ? dsb_extra0      : live_extra0;
+    assign extra_uop[1]      = dsb_hit ? dsb_extra1      : live_extra1;
+    assign pc_slot1          = dsb_hit ? dsb_pc_slot1    : live_pc_slot1;
+    assign pc_after_s1       = dsb_hit ? dsb_pc_after_s1 : live_pc_after_s1;
+    assign slot1_fetch_valid = dsb_hit ? dsb_slot1_valid : live_slot1_valid;
 
     function automatic logic simple_int(input leg_uop_t u);
         return u.valid && !u.illegal && !u.quarantined && u.uclass==UOP_ALU &&
@@ -440,102 +541,82 @@ module max9_core
             u.alu_op inside {ALU_ADD,ALU_SUB,ALU_AND,ALU_EOR,ALU_ORR};
     endfunction
 
-    // Compact TAGE. Independent implementation of geometric histories,
-    // tagged providers, weak-provider alternate selection and usefulness.
-    typedef struct packed {
-        logic valid;
-        logic [9:0] tag_bits;
-        logic [2:0] ctr;
-        logic [1:0] useful;
-    } direction_t;
-    typedef struct packed {
-        logic [3:0][6:0] idx;
-        logic [3:0][9:0] tags;
-        logic [2:0] provider_id;
-        logic [6:0] base_idx;
-        logic primary, alternate, weak_ctr, prediction;
-    } lookup_t;
-    direction_t dir_table [0:3][0:127];
-    logic [1:0] base_ctr[0:127];
-    logic [3:0] use_alt[0:15];
-    logic [95:0] path_hist;
+    // Modular 192-bit TAGE-SC-L + Loop Predictor + Statistical Corrector + RAS
+    bp_lookup_t  pred0, pred1;
+    logic        bp_upd0_valid, bp_upd1_valid;
+    bp_lookup_t  bp_upd0_key, bp_upd1_key;
+    logic [31:0] bp_upd0_pc, bp_upd1_pc;
+    logic        bp_upd0_taken, bp_upd1_taken;
+    logic        ras_push0, ras_push0_t, ras_push1, ras_push1_t, ras_pop0, ras_pop1;
+    logic [31:0] ras_push0_pc, ras_push1_pc;
+    logic        arch_ras_push0, arch_ras_push0_t, arch_ras_pop0, arch_ras_push1, arch_ras_push1_t;
+    logic [31:0] arch_ras_push0_pc, arch_ras_push1_pc;
+    logic        ras_flush_r;
+    logic        ras_valid, ras_top_t;
+    logic [31:0] ras_top_pc;
+    logic [31:0] perf_loop_overrides, perf_sc_overrides, perf_ras_pushes, perf_ras_pops;
     logic [31:0] branches, redirects, tagged_hits;
-    logic [31:0] bank_hits [1:4];
-    function automatic lookup_t key_for(input logic [31:0] pc);
-        lookup_t info;
-        info='0;
-        info.base_idx=pc[8:2];
-        info.alternate=base_ctr[pc[8:2]][1];
-        info.primary=info.alternate;
-        for(int b=0;b<4;b++) begin
-            int length;
-            direction_t ent;
-            case(b)
-                0:length=4;
-                1:length=12;
-                2:length=36;
-                default:length=96;
-            endcase
-            info.idx[b]=pc[8:2]^pc[15:9];
-            info.tags[b]=pc[18:9]^pc[11:2];
-            for(int h=0;h<96;h++) begin
-                if(h<length) begin
-                    info.idx[b][h%7]^=path_hist[h];
-                    info.tags[b][h%10]^=path_hist[h];
-                    info.tags[b][(h%9)+1]^=path_hist[h];
-                end
-            end
-            ent=dir_table[b][info.idx[b]];
-            if(ent.valid && ent.tag_bits==info.tags[b]) begin
-                info.provider_id=3'(b+1);
-                info.primary=ent.ctr[2];
-                info.weak_ctr=(ent.ctr==3 || ent.ctr==4);
-            end
-        end
-        info.prediction=(info.weak_ctr && use_alt[pc[5:2]][3]) ? info.alternate : info.primary;
-        return info;
-    endfunction
-    lookup_t pred0,pred1;
-    assign pred0=PERFORMANCE ? key_for(fetch_pc) : '0;
-    assign pred1=PERFORMANCE ? key_for(pc_slot1) : '0;
+    logic [31:0] bank_hits [1:BP_BANKS];
 
-    task automatic train(input lookup_t key, input logic taken);
-        logic allocated;
-        logic [1:0] base;
-        logic [3:0] alt;
-        base=base_ctr[key.base_idx];
-        if(taken && base!=3) base_ctr[key.base_idx]<=base+1'b1;
-        if(!taken && base!=0) base_ctr[key.base_idx]<=base-1'b1;
-        alt=use_alt[key.base_idx[3:0]];
-        if(key.weak_ctr && key.primary!=key.alternate) begin
-            if(key.alternate==taken && alt!=15) use_alt[key.base_idx[3:0]]<=alt+1'b1;
-            if(key.primary==taken && alt!=0) use_alt[key.base_idx[3:0]]<=alt-1'b1;
-        end
-        allocated=0;
-        for(int b=0;b<4;b++) begin
-            direction_t ent;
-            ent=dir_table[b][key.idx[b]];
-            if(key.provider_id==b+1 && ent.valid && ent.tag_bits==key.tags[b]) begin
-                if(taken && ent.ctr!=7) ent.ctr++;
-                if(!taken && ent.ctr!=0) ent.ctr--;
-                if(key.primary!=key.alternate) begin
-                    if(key.primary==taken && ent.useful!=3) ent.useful++;
-                    if(key.primary!=taken && ent.useful!=0) ent.useful--;
-                end
-                dir_table[b][key.idx[b]]<=ent;
-            end else if(!allocated && key.prediction!=taken && b>=key.provider_id) begin
-                if(!ent.valid || ent.useful==0) begin
-                    ent={1'b1,key.tags[b],taken,~taken,~taken,2'b00};
-                    allocated=1;
-                end else ent.useful--;
-                dir_table[b][key.idx[b]]<=ent;
-            end
-        end
-    endtask
+    if (PERFORMANCE) begin : gen_bp
+        leg_bp_tagescl #(
+            .ULTRA     (ULTRA),
+            .RAS_DEPTH (RAS_DEPTH)
+        ) u_bp (
+            .clk                 (clk),
+            .rst_n               (rst_n),
+            .pc0                 (fetch_pc),
+            .pc1                 (pc_slot1),
+            .pred0               (pred0),
+            .pred1               (pred1),
+            .upd0_valid          (bp_upd0_valid),
+            .upd0_key            (bp_upd0_key),
+            .upd0_pc             (bp_upd0_pc),
+            .upd0_taken          (bp_upd0_taken),
+            .upd1_valid          (bp_upd1_valid),
+            .upd1_key            (bp_upd1_key),
+            .upd1_pc             (bp_upd1_pc),
+            .upd1_taken          (bp_upd1_taken),
+            .ras_push0           (ras_push0),
+            .ras_push0_pc        (ras_push0_pc),
+            .ras_push0_t         (ras_push0_t),
+            .ras_push1           (ras_push1),
+            .ras_push1_pc        (ras_push1_pc),
+            .ras_push1_t         (ras_push1_t),
+            .ras_pop0            (ras_pop0),
+            .ras_pop1            (ras_pop1),
+            .ras_flush           (ras_flush_r),
+            .arch_ras_push0      (arch_ras_push0),
+            .arch_ras_push0_pc   (arch_ras_push0_pc),
+            .arch_ras_push0_t    (arch_ras_push0_t),
+            .arch_ras_pop0       (arch_ras_pop0),
+            .arch_ras_push1      (arch_ras_push1),
+            .arch_ras_push1_pc   (arch_ras_push1_pc),
+            .arch_ras_push1_t    (arch_ras_push1_t),
+            .ras_valid           (ras_valid),
+            .ras_top_pc          (ras_top_pc),
+            .ras_top_t           (ras_top_t),
+            .perf_loop_overrides (perf_loop_overrides),
+            .perf_sc_overrides   (perf_sc_overrides),
+            .perf_ras_pushes     (perf_ras_pushes),
+            .perf_ras_pops       (perf_ras_pops)
+        );
+    end else begin : gen_no_bp
+        assign pred0               = '0;
+        assign pred1               = '0;
+        assign ras_valid           = 1'b0;
+        assign ras_top_pc          = 32'd0;
+        assign ras_top_t           = 1'b0;
+        assign perf_loop_overrides = 32'd0;
+        assign perf_sc_overrides   = 32'd0;
+        assign perf_ras_pushes     = 32'd0;
+        assign perf_ras_pops       = 32'd0;
+    end
 
     logic [4:0]  bp_idx0, bp_idx1;
     logic        bp_pred_taken0, bp_pred_taken1;
     logic [31:0] bp_pred_target0, bp_pred_target1;
+    logic        ras_ret0, ras_ret1;
 
     assign bp_idx0         = fetch_pc[6:2] ^ bp_ghr;
     assign bp_pred_taken0  = (fe_uop0.uclass == UOP_BRANCH) && !cpsr_t &&
@@ -547,9 +628,16 @@ module max9_core
                              bp_btb_valid[pc_slot1[BW+1:2]] && (bp_btb_tag[pc_slot1[BW+1:2]] == pc_slot1[31:BW+2]) && (PERFORMANCE ? pred1.prediction : bp_pht[bp_idx1][1]);
     assign bp_pred_target1 = bp_btb_target[pc_slot1[BW+1:2]];
 
+    assign ras_ret0 = PERFORMANCE && !cpsr_t && (fe_uop0.uclass == UOP_BX) && !fe_uop0.branch_link &&
+                      (fe_uop0.rm == 4'd14) && (fe_uop0.cond == 4'he) && ras_valid && !ras_top_t;
+    assign ras_ret1 = PERFORMANCE && !cpsr_t && (fe_uop1.uclass == UOP_BX) && !fe_uop1.branch_link &&
+                      (fe_uop1.rm == 4'd14) && (fe_uop1.cond == 4'he) && ras_valid && !ras_top_t && !fe_uop0.branch_link;
+
     // =========================================================================
-    assign target_valid=bp_pred_taken0 || bp_pred_taken1;
-    assign stream_target=bp_pred_taken0 ? bp_pred_target0 : bp_pred_target1;
+    assign target_valid  = bp_pred_taken0 || bp_pred_taken1 || ras_ret0 || ras_ret1;
+    assign stream_target = bp_pred_taken0 ? bp_pred_target0 :
+                           ras_ret0       ? ras_top_pc      :
+                           bp_pred_taken1 ? bp_pred_target1 : ras_top_pc;
     always_ff @(posedge clk or negedge rst_n) begin
         if(!rst_n) begin
             pf_valid<=0; pf_fills<=0;
@@ -573,7 +661,7 @@ module max9_core
         leg_uop_t     uop;
         logic [31:0]  seq_pc;
         logic [31:0]  pred_pc;
-        lookup_t      dir_key;
+        bp_lookup_t   dir_key;
         logic         rn_rdy;
         logic [RW-1:0]   rn_tag;
         logic [31:0]  rn_val;
@@ -936,7 +1024,6 @@ module max9_core
     logic [31:0] div_rem, div_quot, div_den;
     logic div_neg;
     logic [4:0] div_left;
-    logic        ptw_for_ifetch;
     logic [31:0] ptw_va;
     logic [3:0]  ptw_l1_domain;
     logic [15:0] multi_mask;
@@ -968,60 +1055,102 @@ module max9_core
         end
     end
 
-    logic        d_tlb_hit, d_tlb_fault;
-    logic [4:0]  d_tlb_fs;
-    logic [3:0]  d_tlb_dom;
-    logic [31:0] d_tlb_pa;
     logic        head_is_store;
+    assign head_is_store  = (rob[rob_head].uop.uclass == UOP_STORE) ||
+                            (rob[rob_head].uop.uclass == UOP_VFP && rob[rob_head].uop.vfp_op == VFP_STR_32);
+    assign tlb_d_va       = (mem_state == MEM_MULTI_RUN) ? multi_va : head_ls_va;
+    assign tlb_d_is_store = (mem_state == MEM_MULTI_RUN) ? !multi_is_load : head_is_store;
 
-    assign head_is_store = (rob[rob_head].uop.uclass == UOP_STORE) ||
-                           (rob[rob_head].uop.uclass == UOP_VFP && rob[rob_head].uop.vfp_op == VFP_STR_32);
+    wire hold_store = SMP && dbus_req && dbus_we && !dbus_ready;
 
+    // Combinational PTW Refill into u_tlb (L1 ITLB/DTLB + unified L2 STLB)
     always_comb begin
-        logic [1:0] dom_ctrl;
-        logic       perm_ok;
-        logic       is_priv;
-        is_priv     = (cpsr_mode != MODE_USR);
-        d_tlb_hit   = 1'b0;
-        d_tlb_fault = 1'b0;
-        d_tlb_fs    = 5'd0;
-        d_tlb_dom   = 4'd0;
-        d_tlb_pa    = head_ls_va;
-
-        if (!cp15_sctlr[0]) begin
-            d_tlb_hit = 1'b1;
-            d_tlb_pa  = head_ls_va;
-        end else begin
-            for (int i = 0; i < 8; i++) begin
-                if (tlb[i].valid &&
-                    ((tlb[i].is_section && tlb[i].vpn[19:8] == head_ls_va[31:20]) ||
-                     (!tlb[i].is_section && tlb[i].vpn == head_ls_va[31:12]))) begin
-                    d_tlb_hit = 1'b1;
-                    d_tlb_dom = tlb[i].domain;
-                    d_tlb_pa  = tlb[i].is_section ? {tlb[i].ppn[19:8], head_ls_va[19:0]} : {tlb[i].ppn, head_ls_va[11:0]};
-                    dom_ctrl  = (cp15_dacr >> (tlb[i].domain * 2)) & 2'b11;
-                    if (dom_ctrl == 2'b00 || dom_ctrl == 2'b10) begin
-                        d_tlb_fault = 1'b1;
-                        d_tlb_fs    = tlb[i].is_section ? 5'b01001 : 5'b01011;
-                    end else if (dom_ctrl == 2'b01) begin
-                        case (tlb[i].ap)
-                            3'b000: perm_ok = 1'b0;
-                            3'b001: perm_ok = is_priv;
-                            3'b010: perm_ok = is_priv ? 1'b1 : ~head_is_store;
-                            3'b011: perm_ok = 1'b1;
-                            3'b101: perm_ok = is_priv & ~head_is_store;
-                            3'b110, 3'b111: perm_ok = ~head_is_store;
-                            default: perm_ok = 1'b0;
-                        endcase
-                        if (!perm_ok) begin
-                            d_tlb_fault = 1'b1;
-                            d_tlb_fs    = tlb[i].is_section ? 5'b01101 : 5'b01111;
-                        end
-                    end
-                end
+        tlb_refill_valid = 1'b0;
+        tlb_refill_entry = '0;
+        if (rst_n && !hold_store && (!SYNC_DMEM || !dbus_req)) begin
+            if (mem_state == MEM_PTW_L1 && dbus_rdata[1:0] == 2'b10) begin
+                tlb_refill_valid = 1'b1;
+                tlb_refill_entry = '{
+                    valid:      1'b1,
+                    is_section: 1'b1,
+                    global_bit: !dbus_rdata[17],
+                    asid:       cp15_contextidr[7:0],
+                    vpn:        ptw_va[31:12],
+                    ppn:        {dbus_rdata[31:20], 8'd0},
+                    domain:     dbus_rdata[8:5],
+                    ap:         {dbus_rdata[15], dbus_rdata[11:10]},
+                    xn:         dbus_rdata[4]
+                };
+            end else if (mem_state == MEM_PTW_L2 && dbus_rdata[1:0] != 2'b00) begin
+                tlb_refill_valid = 1'b1;
+                tlb_refill_entry = '{
+                    valid:      1'b1,
+                    is_section: 1'b0,
+                    global_bit: !dbus_rdata[11],
+                    asid:       cp15_contextidr[7:0],
+                    vpn:        ptw_va[31:12],
+                    ppn:        dbus_rdata[31:12],
+                    domain:     ptw_l1_domain,
+                    ap:         {dbus_rdata[9], dbus_rdata[5:4]},
+                    xn:         dbus_rdata[0]
+                };
             end
         end
     end
+
+    // Same-cycle combinational commit signals for TAGE-SC-L training (zero 1-cycle history lag)
+    wire head0_ret_base = rst_n && !hold_store && (rob_count > 4'd0) &&
+                          rob[rob_head].busy && rob[rob_head].ready &&
+                          !rob[rob_head].uop.illegal && !rob[rob_head].uop.quarantined &&
+                          !rob[rob_head].fault;
+    wire [RW-1:0] head1_idx = rob_head + RW'(1);
+    wire head0_will_flush = head0_ret_base && (
+        (rob[rob_head].cond_pass && (
+            (rob[rob_head].uop.uclass inside {UOP_SVC_SMC, UOP_CP15, UOP_SYS_PSR, UOP_BARRIER}) ||
+            (rob[rob_head].uop.rd_write && rob[rob_head].uop.rd == 4'd15) ||
+            ((rob[rob_head].uop.uclass inside {UOP_BRANCH, UOP_BX}) &&
+                !((rob[rob_head].target_pc == rob[rob_head].pred_pc) && (rob[rob_head].target_t == cpsr_t))) ||
+            (!(rob[rob_head].uop.uclass inside {UOP_BRANCH, UOP_BX}) && rob[rob_head].is_ctrl_redirect))) ||
+        (!rob[rob_head].cond_pass && (rob[rob_head].pred_pc != rob[rob_head].seq_pc))
+    );
+    wire head1_ret_base = head0_ret_base && !head0_will_flush && !it_is_active(cpsr_it) &&
+                          (rob_count >= 4'd2) && rob[head1_idx].busy && rob[head1_idx].ready &&
+                          !rob[head1_idx].fault && !is_serializing(rob[head1_idx].uop) &&
+                          (rob[head1_idx].uop.uclass != UOP_BX);
+
+    assign bp_upd0_valid = PERFORMANCE && head0_ret_base && (rob[rob_head].uop.uclass == UOP_BRANCH);
+    assign bp_upd0_key   = rob[rob_head].dir_key;
+    assign bp_upd0_pc    = rob[rob_head].uop.pc;
+    assign bp_upd0_taken = rob[rob_head].cond_pass && rob[rob_head].is_ctrl_redirect;
+
+    assign bp_upd1_valid = PERFORMANCE && head1_ret_base && (rob[head1_idx].uop.uclass == UOP_BRANCH);
+    assign bp_upd1_key   = rob[head1_idx].dir_key;
+    assign bp_upd1_pc    = rob[head1_idx].uop.pc;
+    assign bp_upd1_taken = rob[head1_idx].cond_pass && rob[head1_idx].is_ctrl_redirect;
+
+    // Same-cycle CP15 TLB / Cache maintenance & DSB / I$ fill triggers
+    wire head0_commit_ok = head0_ret_base && rob[rob_head].cond_pass;
+    wire head0_cp15_wr   = head0_commit_ok && (rob[rob_head].uop.uclass == UOP_CP15) &&
+                           !rob[rob_head].uop.cp_read && (cpsr_mode != MODE_USR);
+    wire [10:0] head0_cp15_op = {rob[rob_head].uop.cp_crn, rob[rob_head].uop.cp_crm, rob[rob_head].uop.cp_opc2};
+
+    assign cp15_ic_inv_all       = head0_cp15_wr && (head0_cp15_op == {4'd7, 4'd5, 3'd0});
+    assign cp15_dc_inv_all       = head0_cp15_wr && ((head0_cp15_op == {4'd7, 4'd6, 3'd0}) || (head0_cp15_op == {4'd7, 4'd14, 3'd0}));
+    assign cp15_dc_inv_line      = head0_cp15_wr && ((head0_cp15_op == {4'd7, 4'd6, 3'd1}) || (head0_cp15_op == {4'd7, 4'd14, 3'd1}));
+    assign cp15_dc_inv_word      = rob[rob_head].rn_val[31:2];
+    assign cp15_tlb_inv_all      = head0_cp15_wr && (head0_cp15_op == {4'd8, 4'd7, 3'd0});
+    assign cp15_tlb_inv_mva      = head0_cp15_wr && (head0_cp15_op == {4'd8, 4'd7, 3'd1});
+    assign cp15_tlb_inv_va       = rob[rob_head].rn_val;
+    assign cp15_tlb_inv_asid     = head0_cp15_wr && (head0_cp15_op == {4'd8, 4'd7, 3'd2});
+    assign cp15_tlb_inv_asid_val = rob[rob_head].rn_val[7:0];
+
+    wire head0_barrier = head0_commit_ok && (rob[rob_head].uop.uclass == UOP_BARRIER);
+    assign ic_fill_en  = rst_n && !hold_store && (mem_state == MEM_IDLE) &&
+                         cp15_sctlr[12] && if_tlb_hit && !if_tlb_fault && !ic_hit;
+    assign dsb_inv_all = (dbus_req && dbus_we) || (SMP && (scu_inv_all || snoop_valid)) ||
+                         cp15_ic_inv_all || cp15_tlb_inv_all || cp15_tlb_inv_mva || cp15_tlb_inv_asid ||
+                         head0_barrier || (head0_cp15_wr && head0_cp15_op == {4'd1, 4'd0, 3'd0});
+    assign dsb_fill_en = rst_n && !hold_store && (mem_state == MEM_IDLE) && (int'(rob_count) < DEPTH);
 
     // Combinational Read Address for Zero-Wait Single-Cycle Load on TLB Hit!
     assign dbus_rpaddr = (mem_state == MEM_IDLE) ? {d_tlb_pa[31:2], 2'b00} : dbus_paddr;
@@ -1095,9 +1224,10 @@ module max9_core
         rob_count  <= 4'd0;
         mul_vfp_s1.valid <= 0;
         mul_vfp_s2.valid <= 0;
-        mem_state  <= MEM_IDLE;
-        fetch_pc   <= new_pc;
-        arch_pc    <= new_pc;
+        mem_state   <= MEM_IDLE;
+        ras_flush_r <= 1'b1;
+        fetch_pc    <= new_pc;
+        arch_pc     <= new_pc;
     endtask
 
     // =========================================================================
@@ -1125,7 +1255,10 @@ module max9_core
 `endif
     // Speculative stores never leave the core before reaching the ROB head.
     // A read ID remains reserved across redirects until the response drains.
-    localparam int NM = ULTRA ? 4 : 2;
+    // Enhanced MLP: 8/16-entry Store Buffer, 4 MSHRs for Performance & Ultra,
+    // register-offset OOO addressing, and simultaneous store-push + load-issue.
+    localparam int NM   = PERFORMANCE ? 4 : 2;
+    localparam int SB_W = $clog2(SB_ENTRIES);
     typedef struct packed {
         logic valid;
         logic [RW-1:0] tag;
@@ -1138,12 +1271,13 @@ module max9_core
         logic [31:0] addr, data;
         logic [3:0] mask;
     } miss_t;
-    store_t sb[0:3];
+    store_t sb[0:SB_ENTRIES-1];
     miss_t misses[0:NM-1];
     logic sb_push, sb_pop, ld_alloc, ld_forward, ld_complete;
-    logic [1:0] sb_slot, sb_head_slot, free_id;
-    logic [RW-1:0] ls_tag, return_tag;
-    logic [31:0] ls_addr, forward_data;
+    logic [SB_W-1:0] sb_slot, sb_head_slot;
+    logic [1:0] free_id;
+    logic [RW-1:0] ls_st_tag, ls_ld_tag, return_tag;
+    logic [31:0] ls_st_addr, ls_ld_addr, forward_data;
     logic ls_owns_head;
     wire ls_enabled = PERFORMANCE && OOO_RAM && !SMP && !cp15_sctlr[0] &&
                       !cp15_sctlr[2] && !cpsr_t && mem_state==MEM_IDLE;
@@ -1166,19 +1300,30 @@ module max9_core
             default: return v;
         endcase
     endfunction
+    function automatic logic [31:0] calc_ls_off(input leg_uop_t u, input logic [31:0] rm_v);
+        if (u.use_imm) return u.imm32;
+        case (u.sh_type)
+            2'b00: return rm_v << u.sh_amt;
+            2'b01: return rm_v >> u.sh_amt;
+            2'b10: return $unsigned($signed(rm_v) >>> u.sh_amt);
+            default: return (rm_v >> u.sh_amt) | (rm_v << (6'd32 - {1'b0, u.sh_amt}));
+        endcase
+    endfunction
     always_comb begin : select_mem
-        logic stop, have_sb, have_id;
+        logic stop, have_sb, have_id, ld_picked;
         logic [RW-1:0] age[4];
-        logic [3:0] occupied;
+        logic [SB_ENTRIES-1:0] occupied;
         stop = !ls_enabled;
-        have_sb=0; have_id=0; forward_mask=0; store_mask=0;
+        have_sb=0; have_id=0; ld_picked=0; forward_mask=0; store_mask=0;
         for(int b=0;b<4;b++) age[b]=0;
         merged_data=rd_rsp_data; return_addr=0;
         sb_push=0; sb_pop=0; ld_alloc=0; ld_forward=0; ls_owns_head=0;
-        sb_slot=0; sb_head_slot=0; free_id=0; ls_tag=0; ls_addr=0; forward_data=0;
+        sb_slot='0; sb_head_slot='0; free_id=0;
+        ls_st_tag='0; ls_ld_tag='0; return_tag='0;
+        ls_st_addr=0; ls_ld_addr=0; forward_data=0;
         rd_valid=0; rd_id=0; rd_addr=0;
         rd_rsp_ready=rst_n && PERFORMANCE && OOO_RAM && !SMP && mem_state!=LOAD_RETURN;
-        ld_complete=0; return_tag=0;
+        ld_complete=0;
         for(int m=0;m<NM;m++) begin
             if(!misses[m].valid) begin have_id=1; free_id=2'(m); end
             if(misses[m].valid && !misses[m].sent) begin
@@ -1194,28 +1339,29 @@ module max9_core
         end
         // Keep a stalled request stable. Only one unsent request at a time.
         if(rd_valid && !rd_ready) have_id=0;
-        for(int s=0;s<4;s++) begin
+        for(int s=0;s<SB_ENTRIES;s++) begin
             occupied[s]=sb[s].valid;
-            if(!sb[s].valid) begin have_sb=1; sb_slot=2'(s); end
+            if(!sb[s].valid) begin have_sb=1; sb_slot=SB_W'(s); end
         end
         for(int i=0;i<DEPTH;i++) begin
             logic [RW-1:0] t;
-            logic [31:0] addr;
+            logic [31:0] addr, off;
             logic match_sb, eligible;
-            logic [1:0] slot;
+            logic [SB_W-1:0] slot;
             leg_uop_t u;
             t=rob_head+RW'(i);
             u=rob[t].uop;
-            addr=u.mem_add ? rob[t].rn_val+u.imm32 : rob[t].rn_val-u.imm32;
+            off=calc_ls_off(u, rob[t].rm_val);
+            addr=u.mem_add ? rob[t].rn_val+off : rob[t].rn_val-off;
             eligible=rob[t].rn_rdy && rob[t].rm_rdy && rob[t].flg_rdy &&
                 u.cond==4'he && u.mem_pre && !u.mem_wb && !u.mem_excl &&
-                u.use_imm && u.rd!=15 &&
+                !u.sh_by_reg && u.rd!=15 &&
                 (u.mem_size==0 || (u.mem_size==1 && !addr[0]) ||
                  (u.mem_size==2 && addr[1:0]==0)) &&
                 addr[31:18]==RAM_BASE[31:18];
-            match_sb=0; slot=0;
-            for(int s=0;s<4;s++) if(occupied[s] && sb[s].tag==t) begin
-                match_sb=1; slot=2'(s);
+            match_sb=0; slot='0;
+            for(int s=0;s<SB_ENTRIES;s++) if(occupied[s] && sb[s].tag==t) begin
+                match_sb=1; slot=SB_W'(s);
             end
             // A completed fence or device access can still be waiting for retirement.
             if(i<int'(rob_count) && rob[t].busy &&
@@ -1225,16 +1371,22 @@ module max9_core
                 if(u.uclass==UOP_STORE) begin
                     if(!eligible || !rob[t].ra_rdy) stop=1;
                     else if(!match_sb) begin
-                        store_mask=lanes(u.mem_size,addr[1:0]); sb_push=have_sb; ls_tag=t; ls_addr=addr; stop=1;
-                        ls_owns_head=(i==0 && have_sb);
+                        if (!sb_push && have_sb) begin
+                            store_mask=lanes(u.mem_size,addr[1:0]);
+                            sb_push=1; ls_st_tag=t; ls_st_addr=addr;
+                            if (i==0) ls_owns_head=1;
+                        end else begin
+                            // Second unbuffered store or full SB blocks younger memory ops
+                            stop=1;
+                        end
                     end else if(i==0) begin
-                        sb_head_slot=slot; sb_pop=!ld_complete; stop=1;
+                        sb_head_slot=slot; sb_pop=!ld_complete;
                     end
-                end else if(u.uclass==UOP_LOAD && !rob[t].issued) begin
+                end else if(u.uclass==UOP_LOAD && !rob[t].issued && !ld_picked) begin
                     if(!eligible || !rob[t].ra_rdy) stop=1;
                     else begin
-                        // Each byte independently selects the youngest older producer.
-                        for(int j=0;j<4;j++) if(occupied[j] && sb[j].addr[31:2]==addr[31:2] &&
+                        // Each byte independently selects the youngest older producer (SB + same-cycle sb_push).
+                        for(int j=0;j<SB_ENTRIES;j++) if(occupied[j] && sb[j].addr[31:2]==addr[31:2] &&
                             (sb[j].tag-rob_head)<RW'(i)) begin
                             for(int b=0;b<4;b++) if(sb[j].mask[b] &&
                                 (!forward_mask[b] || (sb[j].tag-rob_head)>age[b])) begin
@@ -1243,11 +1395,20 @@ module max9_core
                                 forward_data[8*b+:8]=sb[j].data[8*((b+4-int'(sb[j].addr[1:0]))%4)+:8];
                             end
                         end
-                        ls_tag=t; ls_addr=addr;
+                        if (sb_push && ls_st_addr[31:2]==addr[31:2] && (ls_st_tag-rob_head)<RW'(i)) begin
+                            for(int b=0;b<4;b++) if(store_mask[b] &&
+                                (!forward_mask[b] || (ls_st_tag-rob_head)>age[b])) begin
+                                age[b]=ls_st_tag-rob_head;
+                                forward_mask[b]=1;
+                                forward_data[8*b+:8]=rob[ls_st_tag].ra_val[8*((b+4-int'(ls_st_addr[1:0]))%4)+:8];
+                            end
+                        end
+                        ls_ld_tag=t; ls_ld_addr=addr; ld_picked=1;
                         if((forward_mask & lanes(u.mem_size,addr[1:0]))==lanes(u.mem_size,addr[1:0]))
                             ld_forward=!ld_complete;
                         else ld_alloc=have_id;
-                        ls_owns_head=(i==0); stop=1;
+                        if (i==0) ls_owns_head=1;
+                        stop=1;
                     end
                 end
             end
@@ -1269,7 +1430,6 @@ module max9_core
 `endif
         ;
     assign dbus_ren = sync_request || (dbus_req && !dbus_we);
-    wire hold_store = SMP && dbus_req && dbus_we && !dbus_ready;
     assign coherent_en = SMP && cp15_sctlr[2];
     wire local_match = excl_armed && excl_paddr==d_tlb_pa[31:2] &&
                        excl_offset==d_tlb_pa[1:0] && excl_size==rob[rob_head].uop.mem_size;
@@ -1293,33 +1453,27 @@ module max9_core
             for (int i = 0; i < 15; i++) begin usr_r[i] <= 32'd0; rat_v[i] <= 1'b0; rat_tag[i] <= 3'd0; end
             for (int i = 8; i < 15; i++) fiq_r8_14[i] <= 32'd0;
             for (int i = 0; i < 32; i++) begin vfp_s[i] <= 32'd0; vrat_v[i] <= 1'b0; vrat_tag[i] <= 3'd0; end
-            for (int i = 0; i < 8;  i++) begin
-                tlb[i] <= '0;
-
-                ic_valid[i]     <= 1'b0; ic_tag[i]     <= 27'd0; ic_data0[i] <= 32'd0; ic_data1[i] <= 32'd0;
-                dc_valid[i]     <= 1'b0; dc_tag[i]     <= 27'd0; dc_data[i]  <= 32'd0;
-            end
             for (int i=0; i<DEPTH; i++) rob[i] <= '0;
             for (int i=0; i<(1<<BW); i++) begin
                 bp_btb_valid[i] <= 0;
                 bp_btb_tag[i] <= '0;
                 bp_btb_target[i] <= 0;
             end
-            path_hist <= '0;
-            for (int bank=1;bank<=4;bank++) bank_hits[bank]<=0;
+            for (int bank=1;bank<=BP_BANKS;bank++) bank_hits[bank]<=0;
             branches<=0; redirects<=0; tagged_hits<=0;
-            for(int i=0;i<16;i++) use_alt[i]<=7;
-            for(int i=0;i<128;i++) begin
-                base_ctr[i]<=2'b01;
-                for(int b=0;b<4;b++) dir_table[b][i]<='0;
-            end
+            ras_push0 <= 1'b0; ras_push0_pc <= 32'd0; ras_push0_t <= 1'b0;
+            ras_push1 <= 1'b0; ras_push1_pc <= 32'd0; ras_push1_t <= 1'b0;
+            ras_pop0 <= 1'b0; ras_pop1 <= 1'b0; ras_flush_r <= 1'b0;
+            arch_ras_push0 <= 1'b0; arch_ras_push0_pc <= 32'd0; arch_ras_push0_t <= 1'b0;
+            arch_ras_pop0 <= 1'b0;
+            arch_ras_push1 <= 1'b0; arch_ras_push1_pc <= 32'd0; arch_ras_push1_t <= 1'b0;
+            dc_fill_en_r <= 1'b0; dc_fill_pa_r <= 32'd0; dc_fill_data_r <= 32'd0;
             for (int i = 0; i < 32; i++) bp_pht[i] <= 2'b10;
             bp_ghr         <= 5'd0;
             for(int m=0;m<NM;m++) misses[m] <= '0;
-            for(int s=0;s<4;s++) sb[s] <= '0;
+            for(int s=0;s<SB_ENTRIES;s++) sb[s] <= '0;
             lsu_fault_dfsr <= 32'd0;
             lsu_fault_dfar <= 32'd0;
-            tlb_repl_ptr <= 3'd0;
             svc_sp <= 32'h0000_3F00; svc_lr <= 32'd0;
             mon_sp <= 32'h0000_3E00; mon_lr <= 32'd0;
             irq_sp <= 32'h0000_3D00; irq_lr <= 32'd0;
@@ -1345,6 +1499,7 @@ module max9_core
             excl_armed <= 1'b0; excl_paddr <= 30'd0;
             cp15_sctlr <= 32'd0; cp15_scr <= 32'd0; cp15_ttbr0 <= 32'd0; cp15_dacr <= 32'd0;
             cp15_dfsr  <= 32'd0; cp15_ifsr<= 32'd0; cp15_dfar  <= 32'd0; cp15_ifar <= 32'd0;
+            cp15_contextidr <= 32'd0;
             pending_base <= 0;
         frat_v     <= 1'b0; frat_tag <= 3'd0;
             rob_head   <= 3'd0; rob_tail <= 3'd0; rob_count <= 4'd0;
@@ -1400,6 +1555,10 @@ module max9_core
             perf_cycles      <= perf_cycles + 32'd1;
             dbus_req         <= 1'b0;
             dbus_we          <= 1'b0;
+            arch_ras_push0 <= 1'b0; arch_ras_pop0 <= 1'b0; arch_ras_push1 <= 1'b0;
+            ras_push0 <= 1'b0; ras_push1 <= 1'b0; ras_pop0 <= 1'b0; ras_pop1 <= 1'b0;
+            ras_flush_r <= 1'b0;
+            dc_fill_en_r <= 1'b0;
             pipeline_flushed = 1'b0;
             num_dispatched   = 2'd0;
             num_retired      = 2'd0;
@@ -1646,11 +1805,6 @@ module max9_core
                             dbus_paddr     <= {cp15_ttbr0[31:14], fetch_pc[31:20], 2'b00};
                             perf_tlb_walks <= perf_tlb_walks + 32'd1;
                             mem_state      <= MEM_PTW_L1;
-                        end else if (cp15_sctlr[12] && if_tlb_hit && !if_tlb_fault && !ic_hit) begin
-                            ic_valid[if_paddr[5:3]] <= 1'b1;
-                            ic_tag[if_paddr[5:3]]   <= {if_paddr[31:6], if_paddr[2]};
-                            ic_data0[if_paddr[5:3]] <= ibus_rdata0;
-                            ic_data1[if_paddr[5:3]] <= ibus_rdata1;
                         end
 
                         if (rob_count > 4'd0 && rob[rob_head].busy && !rob[rob_head].ready && !rob[rob_head].issued &&
@@ -1720,7 +1874,6 @@ module max9_core
                                                     1: dbus_wdata <= {2{wval[15:0]}};
                                                     default: dbus_wdata <= wval;
                                                 endcase
-                                                dc_valid[d_tlb_pa[4:2]] <= 1'b0;
                                             end else begin
                                                 rob[rob_head].res_lo <= 32'd1;
                                                 cdb3_v = 1'b1; cdb3_val = 32'd1;
@@ -1729,16 +1882,11 @@ module max9_core
                                             dbus_req   <= 1'b1; dbus_we <= 1'b1;
                                             dbus_paddr <= {d_tlb_pa[31:2], 2'b00};
                                             case (hu.mem_size)
-                                                2'b00: begin dbus_be <= (4'b0001 << d_tlb_pa[1:0]); dbus_wdata <= {4{wval[7:0]}}; dc_valid[d_tlb_pa[4:2]] <= 1'b0; end
-                                                2'b01: begin dbus_be <= d_tlb_pa[1] ? 4'b1100 : 4'b0011; dbus_wdata <= {2{wval[15:0]}}; dc_valid[d_tlb_pa[4:2]] <= 1'b0; end
+                                                2'b00: begin dbus_be <= (4'b0001 << d_tlb_pa[1:0]); dbus_wdata <= {4{wval[7:0]}}; end
+                                                2'b01: begin dbus_be <= d_tlb_pa[1] ? 4'b1100 : 4'b0011; dbus_wdata <= {2{wval[15:0]}}; end
                                                 default: begin
                                                     dbus_be    <= 4'b1111;
                                                     dbus_wdata <= wval;
-                                                    if (cp15_sctlr[2] && (!SMP || d_tlb_pa[31:28] == 4'h2)) begin
-                                                        dc_valid[d_tlb_pa[4:2]] <= 1'b1;
-                                                        dc_tag[d_tlb_pa[4:2]]   <= d_tlb_pa[31:5];
-                                                        dc_data[d_tlb_pa[4:2]]  <= wval;
-                                                    end
                                                 end
                                             endcase
                                         end
@@ -1753,7 +1901,7 @@ module max9_core
                                             excl_size <= hu.mem_size;
                                         end
                                     end else begin
-                                        // Zero-Wait Single-Cycle Load (L1 D$ or Combinational dbus_rpaddr!)
+                                        // Zero-Wait Single-Cycle Load (L1/L2/L3 Cache or Combinational dbus_rpaddr!)
                                         logic [31:0] raw_w, rval;
                                         logic [7:0]  rb;
                                         logic [15:0] rh;
@@ -1764,14 +1912,14 @@ module max9_core
                                             excl_size <= hu.mem_size;
                                         end
                                         if (cp15_sctlr[2] && (!SMP || (d_tlb_pa[31:28] == 4'h2 && !hu.mem_excl &&
-                                            !scu_inv_all && !(snoop_valid && snoop_paddr == d_tlb_pa[31:2]))) && dc_valid[d_tlb_pa[4:2]] && dc_tag[d_tlb_pa[4:2]] == d_tlb_pa[31:5])
-                                            raw_w = dc_data[d_tlb_pa[4:2]];
+                                            !scu_inv_all && !(snoop_valid && snoop_paddr == d_tlb_pa[31:2]))) && dc_hit)
+                                            raw_w = dc_rdata;
                                         else begin
                                             raw_w = dbus_rdata;
                                             if (cp15_sctlr[2] && (!SMP || d_tlb_pa[31:28] == 4'h2) && hu.mem_size == 2'b10) begin
-                                                dc_valid[d_tlb_pa[4:2]] <= 1'b1;
-                                                dc_tag[d_tlb_pa[4:2]]   <= d_tlb_pa[31:5];
-                                                dc_data[d_tlb_pa[4:2]]  <= dbus_rdata;
+                                                dc_fill_en_r   <= 1'b1;
+                                                dc_fill_pa_r   <= {d_tlb_pa[31:2], 2'b00};
+                                                dc_fill_data_r <= dbus_rdata;
                                             end
                                         end
                                         rb = (raw_w >> (d_tlb_pa[1:0] * 8)) & 8'hFF;
@@ -1879,15 +2027,7 @@ module max9_core
                             end
                             mem_state <= MEM_IDLE;
                         end else if (dbus_rdata[1:0] == 2'b10) begin
-                            tlb[tlb_repl_ptr].valid      <= 1'b1;
-                            tlb[tlb_repl_ptr].is_section <= 1'b1;
-                            tlb[tlb_repl_ptr].vpn        <= ptw_va[31:12];
-                            tlb[tlb_repl_ptr].ppn        <= {dbus_rdata[31:20], 8'd0};
-                            tlb[tlb_repl_ptr].domain     <= dbus_rdata[8:5];
-                            tlb[tlb_repl_ptr].ap         <= {dbus_rdata[15], dbus_rdata[11:10]};
-                            tlb[tlb_repl_ptr].xn         <= dbus_rdata[4];
-                            tlb_repl_ptr                 <= tlb_repl_ptr + 3'd1;
-                            mem_state                    <= MEM_IDLE;
+                            mem_state <= MEM_IDLE;
                         end else if (dbus_rdata[1:0] == 2'b01) begin
                             ptw_l1_domain <= dbus_rdata[8:5];
                             dbus_req      <= 1'b1;
@@ -1912,14 +2052,7 @@ module max9_core
                                 lsu_fault_dfar       <= ptw_va;
                             end
                         end else begin
-                            tlb[tlb_repl_ptr].valid      <= 1'b1;
-                            tlb[tlb_repl_ptr].is_section <= 1'b0;
-                            tlb[tlb_repl_ptr].vpn        <= ptw_va[31:12];
-                            tlb[tlb_repl_ptr].ppn        <= dbus_rdata[31:12];
-                            tlb[tlb_repl_ptr].domain     <= ptw_l1_domain;
-                            tlb[tlb_repl_ptr].ap         <= {dbus_rdata[9], dbus_rdata[5:4]};
-                            tlb[tlb_repl_ptr].xn         <= dbus_rdata[0];
-                            tlb_repl_ptr                 <= tlb_repl_ptr + 3'd1;
+                            // Refilled combinationally into u_tlb on this edge
                         end
                         mem_state <= MEM_IDLE;
                     end
@@ -1933,17 +2066,9 @@ module max9_core
                         end else begin
                             logic [3:0]  r;
                             logic [31:0] m_pa;
-                            r = multi_pair ? (multi_mask[0] ? rob[rob_head].uop.rd : rob[rob_head].uop.ra)
-                                           : lowest_bit16(multi_mask);
-                            m_pa = multi_va;
-                            if (cp15_sctlr[0]) begin
-                                for (int i = 0; i < 8; i++) begin
-                                    if (tlb[i].valid &&
-                                        ((tlb[i].is_section && tlb[i].vpn[19:8] == multi_va[31:20]) ||
-                                         (!tlb[i].is_section && tlb[i].vpn == multi_va[31:12])))
-                                        m_pa = tlb[i].is_section ? {tlb[i].ppn[19:8], multi_va[19:0]} : {tlb[i].ppn, multi_va[11:0]};
-                                end
-                            end
+                            r    = multi_pair ? (multi_mask[0] ? rob[rob_head].uop.rd : rob[rob_head].uop.ra)
+                                              : lowest_bit16(multi_mask);
+                            m_pa = d_tlb_pa;
                             if (multi_fp) multi_fp_left <= multi_fp_left-1;
                             multi_mask <= multi_pair ? (multi_mask << 1) & 16'h2 : multi_mask & ~(16'd1 << r);
                             multi_va   <= multi_va + 32'd4;
@@ -1964,7 +2089,6 @@ module max9_core
                                 dbus_paddr          <= {m_pa[31:2], 2'b00};
                                 if (multi_fp) multi_fp_reg <= multi_fp_reg+1;
                                 dbus_wdata          <= multi_fp ? vfp_s[multi_fp_reg] : read_banked_gpr(r, cpsr_mode, cpsr_t, rob[rob_head].uop.pc);
-                                dc_valid[m_pa[4:2]] <= 1'b0;
                             end
                         end
                     end
@@ -1995,9 +2119,9 @@ module max9_core
             // -----------------------------------------------------------------
             if (!pipeline_flushed && (ld_complete || ld_forward)) begin
                 cdb3_v=1;
-                cdb3_tag=ld_complete ? return_tag : ls_tag;
+                cdb3_tag=ld_complete ? return_tag : ls_ld_tag;
                 cdb3_val=extract_load(rob[cdb3_tag].uop,ld_complete ? merged_data : forward_data,
-                                     ld_complete ? return_addr[1:0] : ls_addr[1:0]);
+                                     ld_complete ? return_addr[1:0] : ls_ld_addr[1:0]);
                 rob[cdb3_tag].issued <= 1;
                 rob[cdb3_tag].ready <= 1;
                 rob[cdb3_tag].cond_pass <= 1;
@@ -2084,9 +2208,15 @@ module max9_core
                     arch_pc         <= he0.seq_pc;
                     rob[head0].busy <= 1'b0;
 
-                    if (PERFORMANCE && hu0.uclass == UOP_BRANCH) begin
-                        train(he0.dir_key, he0.cond_pass && he0.is_ctrl_redirect);
-                        path_hist <= {path_hist[94:0], he0.cond_pass && he0.is_ctrl_redirect};
+                    if (PERFORMANCE && he0.cond_pass) begin
+                        if (hu0.branch_link) begin
+                            arch_ras_push0    <= 1'b1;
+                            arch_ras_push0_pc <= he0.seq_pc;
+                            arch_ras_push0_t  <= cpsr_t;
+                        end else if ((hu0.uclass == UOP_BX && hu0.rm == 4'd14) ||
+                                     (hu0.uclass == UOP_MULTI_MEM && hu0.sub_op[0] && !hu0.sub_op[2] && hu0.reglist[15])) begin
+                            arch_ras_pop0 <= 1'b1;
+                        end
                     end
                     if (he0.cond_pass) begin
                         if (base_mask(hu0)!=0 && !(hu0.rd_write && hu0.rn==hu0.rd))
@@ -2121,6 +2251,7 @@ module max9_core
                                     {4'd5, 4'd0, 3'd1}: cpv = cp15_ifsr;
                                     {4'd6, 4'd0, 3'd0}: cpv = cp15_dfar;
                                     {4'd6, 4'd0, 3'd2}: cpv = cp15_ifar;
+                                    {4'd13, 4'd0, 3'd1}: cpv = cp15_contextidr;
                                     default:            cpv = 32'd0;
                                 endcase
                                 write_arch_gpr(hu0.rd, cpsr_mode, cpv);
@@ -2133,8 +2264,7 @@ module max9_core
                                     {4'd3, 4'd0, 3'd0}: cp15_dacr  <= he0.rn_val;
                                     {4'd5, 4'd0, 3'd0}: cp15_dfsr  <= he0.rn_val;
                                     {4'd6, 4'd0, 3'd0}: cp15_dfar  <= he0.rn_val;
-                                    {4'd7, 4'd5, 3'd0}: for (int i = 0; i < 8; i++) ic_valid[i] <= 1'b0;
-                                    {4'd8, 4'd7, 3'd0}: for (int i = 0; i < 8; i++) tlb[i].valid <= 1'b0;
+                                    {4'd13, 4'd0, 3'd1}: cp15_contextidr <= he0.rn_val;
                                     default: ;
                                 endcase
                                 flush_ooo_pipeline(he0.seq_pc);
@@ -2276,11 +2406,10 @@ module max9_core
                         rob[head1].busy   <= 1'b0;
                         arch_pc           <= he1.seq_pc;
 
-                        if (PERFORMANCE && hu1.uclass == UOP_BRANCH) begin
-                            train(he1.dir_key, he1.cond_pass && he1.is_ctrl_redirect);
-                            path_hist <= hu0.uclass == UOP_BRANCH ?
-                                {path_hist[93:0], he0.cond_pass && he0.is_ctrl_redirect, he1.cond_pass && he1.is_ctrl_redirect} :
-                                {path_hist[94:0], he1.cond_pass && he1.is_ctrl_redirect};
+                        if (PERFORMANCE && he1.cond_pass && hu1.branch_link) begin
+                            arch_ras_push1    <= 1'b1;
+                            arch_ras_push1_pc <= he1.seq_pc;
+                            arch_ras_push1_t  <= cpsr_t;
                         end
                         if (he1.cond_pass) begin
                             if (base_mask(hu1) != 0 && !(hu1.rd_write && hu1.rn == hu1.rd))
@@ -2372,7 +2501,7 @@ module max9_core
                     b0=hu0.uclass==UOP_BRANCH && !he0.fault;
                     b1=num_retired>=2 && hu1.uclass==UOP_BRANCH;
                     branches<=branches+32'(b0)+32'(b1);
-                    for (int bank=1;bank<=4;bank++)
+                    for (int bank=1;bank<=BP_BANKS;bank++)
                         bank_hits[bank]<=bank_hits[bank]+32'(b0 && he0.dir_key.provider_id==bank)
                                                        +32'(b1 && he1.dir_key.provider_id==bank);
                     tagged_hits<=tagged_hits+32'(b0 && he0.dir_key.provider_id!=0)
@@ -2402,10 +2531,28 @@ module max9_core
                     logic [31:0] spec_next0, spec_next1;
                     rob_entry_t  ne0, ne1;
 
-                    spec_next0 = bp_pred_taken0 ? bp_pred_target0 : pc_slot1;
-                    spec_next1 = bp_pred_taken1 ? bp_pred_target1 : pc_after_s1;
+                    spec_next0 = bp_pred_taken0 ? bp_pred_target0 : (ras_ret0 ? ras_top_pc : pc_slot1);
+                    spec_next1 = bp_pred_taken1 ? bp_pred_target1 : (ras_ret1 ? ras_top_pc : pc_after_s1);
                     num_dispatched = can_disp1 ? 2'd2 : 2'd1;
                     fetch_pc       <= can_disp1 ? spec_next1 : spec_next0;
+                    if (PERFORMANCE) begin
+                        if (fe_uop0.branch_link) begin
+                            ras_push0    <= 1'b1;
+                            ras_push0_pc <= pc_slot1;
+                            ras_push0_t  <= cpsr_t;
+                        end else if (ras_ret0) begin
+                            ras_pop0 <= 1'b1;
+                        end
+                        if (can_disp1) begin
+                            if (fe_uop1.branch_link) begin
+                                ras_push1    <= 1'b1;
+                                ras_push1_pc <= pc_after_s1;
+                                ras_push1_t  <= cpsr_t;
+                            end else if (ras_ret1) begin
+                                ras_pop1 <= 1'b1;
+                            end
+                        end
+                    end
 
                     // ---------------- Slot 0 Rename & Dispatch ----------------
                     ne0         = '0;
@@ -2759,13 +2906,13 @@ module max9_core
                     if(pipeline_flushed) misses[m].killed <= 1;
                 end
                 if(pipeline_flushed) begin
-                    for(int s=0;s<4;s++) sb[s].valid <= 0;
+                    for(int s=0;s<SB_ENTRIES;s++) sb[s].valid <= 0;
                 end else begin
-                    if(sb_push) sb[sb_slot] <= {1'b1,ls_tag,ls_addr,rob[ls_tag].ra_val,store_mask};
+                    if(sb_push) sb[sb_slot] <= {1'b1,ls_st_tag,ls_st_addr,rob[ls_st_tag].ra_val,store_mask};
                     if(sb_pop) sb[sb_head_slot].valid <= 0;
                     if(ld_alloc) begin
-                        misses[free_id] <= {3'b100,ls_tag,ls_addr,forward_data,forward_mask};
-                        rob[ls_tag].issued <= 1;
+                        misses[free_id] <= {3'b100,ls_ld_tag,ls_ld_addr,forward_data,forward_mask};
+                        rob[ls_ld_tag].issued <= 1;
                     end
                 end
             end
@@ -2781,13 +2928,6 @@ module max9_core
                 rob_tail  <= rob_tail + {1'b0, num_dispatched};
                 rob_count <= rob_count + {2'b00, num_dispatched} - {2'b00, num_retired};
             end
-        end
-        // Invalidation remains live during backpressure and wins over a refill.
-        if (rst_n && SMP) begin
-            if (scu_inv_all)
-                for (int i=0; i<8; i++) dc_valid[i] <= 1'b0;
-            else if (snoop_valid)
-                dc_valid[snoop_paddr[4:2]] <= 1'b0;
         end
     end
 

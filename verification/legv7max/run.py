@@ -46,7 +46,7 @@ def compile_rtl(core, benchmark=False, lsu=False, divide=False):
     shared = cpu if big else "radix-embedded3"
     base = (root.parents[1]/"cores").as_posix()+"/"
     files = [base+shared+"/rtl/legv7_"+n+".sv" for n in ("pkg","alu_shifter","a32_decoder","t32_decoder")]
-    modules = ["legv7_vfp_unit","max9_core"] if big else [
+    modules = ["legv7_vfp_unit","leg_bp_tagescl","leg_dsb_cache","leg_mmu_tlb","leg_cache_hier","max9_core"] if big else [
         "radix_max0_perf_vfp","radix_max0_perf_dual_decoder","radix_max0_perf_core"]
     files.extend(base+cpu+"/rtl/"+n+".sv" for n in modules)
     top = "radix-max9-performance" if big else "radix-max0-plus"

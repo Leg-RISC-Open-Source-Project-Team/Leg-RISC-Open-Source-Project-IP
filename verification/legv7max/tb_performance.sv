@@ -400,10 +400,10 @@ module tb_performance;
         end
         if(cycles>=100000 || dbg_r1!==32'h9d2ab30a || dbg_r2!==32'd2123 ||
            `ENGINE.branches!=8192 || !gaps) $fatal(1,"stress cycles=%d state=%h ones=%d branches=%d",cycles,dbg_r1,dbg_r2,`ENGINE.branches);
-        $display("STRESS %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d",cycles,
+        $display("STRESS %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d %0d",cycles,
             `ENGINE.branches,`ENGINE.redirects,`ENGINE.tagged_hits,
             `ENGINE.bank_hits[1],`ENGINE.bank_hits[2],`ENGINE.bank_hits[3],
-            `ENGINE.bank_hits[4],lost,gaps);
+            `ENGINE.bank_hits[4],`ENGINE.bank_hits[5],lost,gaps);
     endtask
 
     initial begin

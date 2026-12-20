@@ -9,7 +9,17 @@ module radix_max9_ultra_core
     parameter bit SMP = 0,
     parameter bit SYNC_DMEM = 0,
     parameter bit OOO_RAM = 0,
-    parameter logic [31:0] RAM_BASE = 32'h40000000
+    parameter logic [31:0] RAM_BASE = 32'h40000000,
+    parameter int L1I_KB = 32,
+    parameter int L1D_KB = 32,
+    parameter int L2_KB = 256,
+    parameter int L3_KB = 1024,
+    parameter int ITLB_ENTRIES = 32,
+    parameter int DTLB_ENTRIES = 32,
+    parameter int STLB_SETS = 64,
+    parameter int DSB_SETS = 32,
+    parameter int RAS_DEPTH = 16,
+    parameter int SB_ENTRIES = 16
 )(
     input  logic        clk,
     input  logic        rst_n,
@@ -81,6 +91,9 @@ module radix_max9_ultra_core
         .RESET_PC(RESET_PC),
         .CORE_ID(CORE_ID),
         .SMP(SMP), .SYNC_DMEM(SYNC_DMEM), .OOO_RAM(OOO_RAM), .RAM_BASE(RAM_BASE),
+        .L1I_KB(L1I_KB), .L1D_KB(L1D_KB), .L2_KB(L2_KB), .L3_KB(L3_KB),
+        .ITLB_ENTRIES(ITLB_ENTRIES), .DTLB_ENTRIES(DTLB_ENTRIES), .STLB_SETS(STLB_SETS),
+        .DSB_SETS(DSB_SETS), .RAS_DEPTH(RAS_DEPTH), .SB_ENTRIES(SB_ENTRIES),
         .PERFORMANCE(1), .ULTRA(1)
     ) engine (.*);
 endmodule

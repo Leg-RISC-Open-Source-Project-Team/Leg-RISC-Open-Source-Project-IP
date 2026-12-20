@@ -69,6 +69,13 @@ initial begin
 `ifdef BENCH_OOO
     $display("LSU reads=%0d full=%0d partial=%0d killed=%0d",count_reads,count_full,count_partial,count_killed);
 `endif
+`ifdef BIG_CORE
+    $display("TELEMETRY br=%0d redir=%0d tag=%0d loop=%0d sc=%0d ras_push=%0d ras_pop=%0d dsb_hit=%0d dsb_miss=%0d",
+             dut.engine.branches, dut.engine.redirects, dut.engine.tagged_hits,
+             dut.engine.perf_loop_overrides, dut.engine.perf_sc_overrides,
+             dut.engine.perf_ras_pushes, dut.engine.perf_ras_pops,
+             dut.engine.perf_dsb_hits, dut.engine.perf_dsb_misses);
+`endif
     $display("COREMARK PASS cycles=%0d inst=%0d",elapsed,retired);
     $finish;
 end

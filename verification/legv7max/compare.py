@@ -28,10 +28,10 @@ def check(cases, selected=None):
             passed={(int(v),int(s)) for v,s in re.findall(r"EXCEPTION PASS (\d+) (\d+)",log)}
             if expected!=passed:
                 raise AssertionError(f"{core} missing exceptions {expected-passed}")
-            fields=re.search(r"STRESS ((?:\d+ ){9}\d+)",log)
-            keys="cycles branches redirects tagged history4 history12 history36 history96 lost_cycles completed_gaps"
+            fields=re.search(r"STRESS ((?:\d+ ){10}\d+)",log)
+            keys="cycles branches redirects tagged history4 history12 history36 history96 history192 lost_cycles completed_gaps"
             stats=dict(zip(keys.split(),map(int,fields[1].split())))
-            if not stats["tagged"] or stats["tagged"]!=sum(stats["history"+str(h)] for h in (4,12,36,96)):
+            if not stats["tagged"] or stats["tagged"]!=sum(stats["history"+str(h)] for h in (4,12,36,96,192)):
                 raise AssertionError("TAGE provider accounting")
             stress[core]=stats
         results = {}

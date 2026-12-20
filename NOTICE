@@ -1,0 +1,9 @@
+Leg RISC Open Source Project — Processor & Interconnect IP Cores
+Copyright 2026 Leg RISC Open Source Project Contributors.
+
+- SystemVerilog RTL, FuseSoC manifests, build scripts, and verification suites
+  are licensed under the Apache License, Version 2.0 (see LICENSE).
+- Technical Reference Manuals and Markdown documentation (`*.md`) are dual-available
+  under Apache-2.0 and CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+- Neither Apache-2.0 nor CC-BY-4.0 grants any license to third-party patents or
+  trademarks. See PATENT_AND_TRADEMARK_POLICY.md for patent-epoch gating rules.

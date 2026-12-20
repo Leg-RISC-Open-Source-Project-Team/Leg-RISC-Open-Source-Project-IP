@@ -28,6 +28,7 @@ module max9_core
     parameter bit PERFORMANCE = 0,
     parameter bit ULTRA = 0,
     parameter int ROB_ENTRIES = ULTRA ? 64 : (PERFORMANCE ? 32 : 8),
+    parameter bit SYNC_DMEM = 0,
     parameter bit OOO_RAM = 0,
     parameter logic [31:0] RAM_BASE = 32'h40000000
 )(
@@ -93,7 +94,8 @@ module max9_core
     input logic rd_rsp_valid = 0,
     input logic [1:0] rd_rsp_id = 0,
     input logic [31:0] rd_rsp_data = 0,
-    output logic rd_rsp_ready
+    output logic rd_rsp_ready,
+    output logic dbus_ren
 );
 
     // =========================================================================
@@ -628,7 +630,9 @@ module max9_core
         logic        fpscr_wr;
     } slow_pipe_t;
 
-    slow_pipe_t mul_vfp_s1, mul_vfp_s2;
+    slow_pipe_t mul_vfp_s1, mul_vfp_s2, slow_wb;
+    logic [31:0] src_a, src_b, src_c, acc_low, acc_low_q, acc_high_q;
+    logic [31:0] add_a, add_b;
 
     // Dual Out-of-Order Fast Integer Pipes (ALU0 picks oldest ready, ALU1 picks 2nd-oldest ready!)
     logic        fast0_valid, fast1_valid;
@@ -868,35 +872,70 @@ module max9_core
         end
     end
 
+    // S1 contains registered operands. S2 holds products and delayed addends.
     logic [31:0] slow_mul_res, slow_mul_hi;
-    logic [3:0]  slow_mul_nzcv;
-    logic        slow_mul_q;
-    legv7_alu_shifter #(.ENABLE_MUL(1'b1), .ENABLE_DIV(1'b0)) u_slow_mul (
-        .uop(rob[slow_sel_idx].uop), .rn_val(rob[slow_sel_idx].rn_val), .rm_val(rob[slow_sel_idx].rm_val),
-        .ra_val(rob[slow_sel_idx].ra_val), .nzcv_in(rob[slow_sel_idx].flg_val), .q_in(cpsr_q),
-        .res_out(slow_mul_res), .res_hi_out(slow_mul_hi), .nzcv_out(slow_mul_nzcv), .q_out(slow_mul_q)
+    leg_uop_t product_op;
+    always_comb begin
+        product_op = mul_vfp_s1.uop;
+        if (product_op.uclass==UOP_MUL)
+            product_op.sub_op = product_op.sub_op inside {3,4} ? 4'd3 : 4'd0;
+    end
+    legv7_alu_shifter #(.ENABLE_MUL(1), .ENABLE_DIV(0)) u_slow_mul (
+        .uop(product_op), .rn_val(src_a), .rm_val(src_b), .ra_val('0),
+        .nzcv_in('0), .q_in(1'b0), .res_out(slow_mul_res), .res_hi_out(slow_mul_hi),
+        .nzcv_out(), .q_out()
     );
 
-    logic [31:0] vfp_res_out;
-    logic [3:0]  vfp_nzcv_out;
-    legv7_vfp_unit u_vfp (
-        .op(rob[slow_sel_idx].uop.vfp_op), .vd_in(rob[slow_sel_idx].ra_val),
-        .vn_in(rob[slow_sel_idx].vn_val),  .vm_in(rob[slow_sel_idx].rm_val),
-        .fpscr_nzcv_in(fpscr_nzcv), .res_f32(vfp_res_out), .fpscr_nzcv_out(vfp_nzcv_out)
-    );
+    // Final stage. No combinational path from a multiplier through an adder.
+    always_comb begin : finish_slow
+        logic [63:0] wide;
+        logic [31:0] product, result;
+        leg_uop_t op;
+        op = mul_vfp_s2.uop;
+        slow_wb = mul_vfp_s2;
+        product = mul_vfp_s2.res_lo;
+        result = product;
+        wide = {mul_vfp_s2.res_hi, product};
+        case (op.uclass)
+            UOP_MUL: begin
+                case (op.sub_op)
+                    1,4: result = product + acc_high_q;
+                    2: result = acc_high_q - product;
+                    default: ;
+                endcase
+                slow_wb.res_lo = result;
+                slow_wb.res_q = op.sub_op==4 && product[31]==acc_high_q[31] && product[31]!=result[31];
+                slow_wb.res_nzcv[3:2] = {result[31],result==0};
+            end
+            UOP_MULL: begin
+                if (op.sub_op[0]) wide = wide + {acc_high_q,acc_low_q};
+                slow_wb.res_lo = wide[31:0];
+                slow_wb.res_hi = wide[63:32];
+                slow_wb.res_nzcv[3:2] = {wide[63],wide==0};
+            end
+            UOP_VFP: begin
+                if (op.vfp_op inside {VFP_MLA_F32,VFP_MLS_F32,VFP_ADD_F32,VFP_SUB_F32})
+                    slow_wb.res_lo = legv7_fp_ops::fp32_add(add_a,add_b,
+                        op.vfp_op inside {VFP_MLS_F32,VFP_SUB_F32});
+            end
+            default: ;
+        endcase
+    end
 
-    // =========================================================================
-    // 5. Pipe 3: Zero-Wait Single-Cycle LSU + 2-Level VMSAv7 Hardware PTW
-    // =========================================================================
     typedef enum logic [2:0] {
         MEM_IDLE      = 3'd0,
         MEM_PTW_L1    = 3'd1,
         MEM_PTW_L2    = 3'd2,
         MEM_MULTI_RUN = 3'd3,
-        MEM_MULTI_W   = 3'd4
+        MEM_MULTI_W   = 3'd4,
+        DIV_RUN       = 3'd5,
+        LOAD_RETURN   = 3'd6
     } mem_fsm_e;
 
     mem_fsm_e    mem_state;
+    logic [31:0] div_rem, div_quot, div_den;
+    logic div_neg;
+    logic [4:0] div_left;
     logic        ptw_for_ifetch;
     logic [31:0] ptw_va;
     logic [3:0]  ptw_l1_domain;
@@ -999,18 +1038,31 @@ module max9_core
         return cnt;
     endfunction
 
-    // These operations update registers outside the single-result bypass.
-    // A younger consumer must wait until architectural writeback.
+    // Predicated integer operations use Ra for the old destination. Other
+    // operations can require all three inputs and must serialize on failure.
     function automatic logic blocks_rename(input leg_uop_t u);
-        // A failed predicate produces no data on the bypass bus.
-        return u.uclass==UOP_IT || (u.uclass==UOP_VFP && (u.vfp_op inside {VFP_MRS,VFP_MSR})) || u.branch_link || (u.cond < 4'he && (u.rd_write || u.set_flags)) ||
-               (u.uclass inside {UOP_MULL, UOP_MULTI_MEM, UOP_DUAL_MEM}) ||
-               (u.mem_wb && (u.uclass inside {UOP_LOAD, UOP_STORE}));
+        logic merge_old;
+        merge_old = (u.uclass inside {UOP_ALU,UOP_MOVT,UOP_MISC}) && !u.sh_by_reg && u.rd!=15;
+        return (u.uclass inside {UOP_DIV,UOP_IT,UOP_MULL,UOP_MULTI_MEM,UOP_DUAL_MEM}) ||
+               (u.uclass==UOP_VFP && (u.vfp_op inside {VFP_MRS,VFP_MSR})) || u.branch_link ||
+               (u.cond<4'he && (u.rd_write || u.set_flags) && !merge_old);
+    endfunction
+
+    // Base writeback is a second architectural result. Independently issued
+    // instructions may pass it, but no younger access may alias its base.
+    logic [15:0] pending_base;
+    function automatic logic [15:0] base_mask(input leg_uop_t u);
+        return (u.mem_wb && (u.uclass inside {UOP_LOAD,UOP_STORE})) ? (16'b1<<u.rn) : 0;
+    endfunction
+    function automatic logic base_conflict(input leg_uop_t u,input logic [15:0] mask);
+        return mask[u.rn] || (!u.use_imm && mask[u.rm]) ||
+               (u.rd_write && mask[u.rd]) ||
+               ((u.uclass inside {UOP_STORE,UOP_MUL,UOP_MULL,UOP_BITFIELD} || u.sh_by_reg) && mask[u.ra]);
     endfunction
 
     function automatic logic is_serializing(input leg_uop_t u);
         return u.illegal || u.quarantined ||
-               (u.uclass inside {UOP_MULTI_MEM, UOP_DUAL_MEM, UOP_TBB, UOP_CP15, UOP_SYS_PSR, UOP_SVC_SMC, UOP_IT, UOP_BARRIER}) ||
+               (u.uclass inside {UOP_MULTI_MEM, UOP_DUAL_MEM, UOP_DIV, UOP_TBB, UOP_CP15, UOP_SYS_PSR, UOP_SVC_SMC, UOP_IT, UOP_BARRIER}) ||
                (u.uclass==UOP_MULL && u.sub_op[0]) ||
                (u.uclass == UOP_VFP && (u.vfp_op inside {VFP_MRS,VFP_MSR})) ||
                (u.rd_write && u.rd == 4'd15);
@@ -1036,12 +1088,13 @@ module max9_core
         for (int i = 0; i < DEPTH; i++) rob[i].busy <= 1'b0;
         for (int i = 0; i < 15; i++) rat_v[i]    <= 1'b0;
         for (int i = 0; i < 32; i++) vrat_v[i]   <= 1'b0;
+        pending_base <= 0;
         frat_v     <= 1'b0;
         rob_head   <= 3'd0;
         rob_tail   <= 3'd0;
         rob_count  <= 4'd0;
-        mul_vfp_s1 <= '0;
-        mul_vfp_s2 <= '0;
+        mul_vfp_s1.valid <= 0;
+        mul_vfp_s2.valid <= 0;
         mem_state  <= MEM_IDLE;
         fetch_pc   <= new_pc;
         arch_pc    <= new_pc;
@@ -1124,7 +1177,7 @@ module max9_core
         sb_push=0; sb_pop=0; ld_alloc=0; ld_forward=0; ls_owns_head=0;
         sb_slot=0; sb_head_slot=0; free_id=0; ls_tag=0; ls_addr=0; forward_data=0;
         rd_valid=0; rd_id=0; rd_addr=0;
-        rd_rsp_ready=rst_n && PERFORMANCE && OOO_RAM && !SMP;
+        rd_rsp_ready=rst_n && PERFORMANCE && OOO_RAM && !SMP && mem_state!=LOAD_RETURN;
         ld_complete=0; return_tag=0;
         for(int m=0;m<NM;m++) begin
             if(!misses[m].valid) begin have_id=1; free_id=2'(m); end
@@ -1200,6 +1253,22 @@ module max9_core
             end
         end
     end
+    // Normal loads present an address at edge N and consume the SRAM output at N+1.
+    // PTW and multi-register reads already have a registered request address.
+    logic [31:0] load_pa;
+    wire sync_request = SYNC_DMEM && rst_n && mem_state==MEM_IDLE &&
+        rob_count!=0 && rob[rob_head].busy && !rob[rob_head].issued && !rob[rob_head].ready &&
+        rob[rob_head].rn_rdy && rob[rob_head].rm_rdy && rob[rob_head].ra_rdy &&
+        rob[rob_head].flg_rdy && !rob[rob_head].uop.illegal && !rob[rob_head].uop.quarantined &&
+        eval_cond(rob[rob_head].uop.cond,rob[rob_head].flg_val) &&
+        (rob[rob_head].uop.uclass==UOP_LOAD ||
+         (rob[rob_head].uop.uclass==UOP_VFP && rob[rob_head].uop.vfp_op==VFP_LDR_32)) &&
+        !ls_owns_head && !ld_complete && d_tlb_hit && !d_tlb_fault && !dbus_req
+`ifdef LEG_LSU_WAIT
+        && !sim_wait
+`endif
+        ;
+    assign dbus_ren = sync_request || (dbus_req && !dbus_we);
     wire hold_store = SMP && dbus_req && dbus_we && !dbus_ready;
     assign coherent_en = SMP && cp15_sctlr[2];
     wire local_match = excl_armed && excl_paddr==d_tlb_pa[31:2] &&
@@ -1276,9 +1345,10 @@ module max9_core
             excl_armed <= 1'b0; excl_paddr <= 30'd0;
             cp15_sctlr <= 32'd0; cp15_scr <= 32'd0; cp15_ttbr0 <= 32'd0; cp15_dacr <= 32'd0;
             cp15_dfsr  <= 32'd0; cp15_ifsr<= 32'd0; cp15_dfar  <= 32'd0; cp15_ifar <= 32'd0;
-            frat_v     <= 1'b0; frat_tag <= 3'd0;
+            pending_base <= 0;
+        frat_v     <= 1'b0; frat_tag <= 3'd0;
             rob_head   <= 3'd0; rob_tail <= 3'd0; rob_count <= 4'd0;
-            mul_vfp_s1 <= '0; mul_vfp_s2 <= '0;
+            mul_vfp_s1.valid <= 0; mul_vfp_s2.valid <= 0;
             mem_state  <= MEM_IDLE;
             dbus_req   <= 1'b0; dbus_we <= 1'b0; dbus_be <= 4'b0000;
             dbus_paddr <= 32'd0; dbus_wdata <= 32'd0;
@@ -1480,77 +1550,82 @@ module max9_core
             // Stage C: 3-Cycle Pipelined MUL / VFPv3-D16 (CDB2)
             // -----------------------------------------------------------------
             if (!pipeline_flushed) begin
-                if (mul_vfp_s2.valid) begin
-                    rob[mul_vfp_s2.rob_idx].ready          <= 1'b1;
-                    rob[mul_vfp_s2.rob_idx].cond_pass      <= mul_vfp_s2.cond_pass;
-                    rob[mul_vfp_s2.rob_idx].res_lo         <= mul_vfp_s2.res_lo;
-                    rob[mul_vfp_s2.rob_idx].res_hi         <= mul_vfp_s2.res_hi;
-                    rob[mul_vfp_s2.rob_idx].res_q          <= mul_vfp_s2.res_q;
-                    rob[mul_vfp_s2.rob_idx].res_nzcv       <= mul_vfp_s2.res_nzcv;
-                    rob[mul_vfp_s2.rob_idx].vfp_wr         <= mul_vfp_s2.vfp_wr;
-                    rob[mul_vfp_s2.rob_idx].res_fpscr_nzcv <= mul_vfp_s2.res_fpscr;
-                    rob[mul_vfp_s2.rob_idx].fpscr_wr       <= mul_vfp_s2.fpscr_wr;
+                if (slow_wb.valid) begin
+                    rob[slow_wb.rob_idx].ready          <= 1'b1;
+                    rob[slow_wb.rob_idx].cond_pass      <= slow_wb.cond_pass;
+                    rob[slow_wb.rob_idx].res_lo         <= slow_wb.res_lo;
+                    rob[slow_wb.rob_idx].res_hi         <= slow_wb.res_hi;
+                    rob[slow_wb.rob_idx].res_q          <= slow_wb.res_q;
+                    rob[slow_wb.rob_idx].res_nzcv       <= slow_wb.res_nzcv;
+                    rob[slow_wb.rob_idx].vfp_wr         <= slow_wb.vfp_wr;
+                    rob[slow_wb.rob_idx].res_fpscr_nzcv <= slow_wb.res_fpscr;
+                    rob[slow_wb.rob_idx].fpscr_wr       <= slow_wb.fpscr_wr;
 
-                    cdb2_v     = mul_vfp_s2.uop.rd_write;
-                    cdb2_val   = mul_vfp_s2.res_lo;
-                    cdb2_flg_v = mul_vfp_s2.uop.set_flags;
-                    cdb2_flg   = mul_vfp_s2.res_nzcv;
-                    cdb2_vfp_v = mul_vfp_s2.vfp_wr;
+                    cdb2_v     = slow_wb.uop.rd_write;
+                    cdb2_val   = slow_wb.res_lo;
+                    cdb2_flg_v = slow_wb.uop.set_flags;
+                    cdb2_flg   = slow_wb.res_nzcv;
+                    cdb2_vfp_v = slow_wb.vfp_wr;
                 end
 
-                mul_vfp_s2 <= mul_vfp_s1;
-
-                if (slow_sel_valid) begin
-                    logic scpass;
-                    scpass = eval_cond(rob[slow_sel_idx].uop.cond, rob[slow_sel_idx].flg_val);
-                    rob[slow_sel_idx].issued <= 1'b1;
-                    mul_vfp_s1.valid     <= 1'b1;
-                    mul_vfp_s1.rob_idx   <= slow_sel_idx;
-                    mul_vfp_s1.uop       <= rob[slow_sel_idx].uop;
-                    mul_vfp_s1.cond_pass <= scpass;
-                    mul_vfp_s1.vfp_wr    <= 1'b0;
-                    mul_vfp_s1.fpscr_wr  <= 1'b0;
-                    mul_vfp_s1.res_q     <= slow_mul_q;
-                    mul_vfp_s1.res_lo    <= slow_mul_res;
-                    mul_vfp_s1.res_hi    <= slow_mul_hi;
-                    mul_vfp_s1.res_nzcv  <= scpass ? slow_mul_nzcv : rob[slow_sel_idx].flg_val;
-                    mul_vfp_s1.res_fpscr <= vfp_nzcv_out;
-
-                    // Accumulating long multiplies issue alone with both old destinations committed.
-                    if (rob[slow_sel_idx].uop.uclass==UOP_MULL && rob[slow_sel_idx].uop.sub_op[0]) begin
-                        logic [63:0] acc;
-                        acc = {slow_mul_hi,slow_mul_res} + {rob[slow_sel_idx].ra_val,
-                            read_banked_gpr(rob[slow_sel_idx].uop.rd,cpsr_mode,cpsr_t,rob[slow_sel_idx].uop.pc)};
-                        mul_vfp_s1.res_lo <= acc[31:0];
-                        mul_vfp_s1.res_hi <= acc[63:32];
-                        mul_vfp_s1.res_nzcv <= {acc[63],acc==0,rob[slow_sel_idx].flg_val[1:0]};
-                    end
-                    if (rob[slow_sel_idx].uop.uclass == UOP_VFP) begin
-                        case (rob[slow_sel_idx].uop.vfp_op)
-                            VFP_ADD_F32, VFP_SUB_F32, VFP_MUL_F32, VFP_MLA_F32, VFP_MLS_F32, VFP_MOV_S2S: begin
-                                mul_vfp_s1.vfp_wr <= scpass;
-                                mul_vfp_s1.res_lo <= vfp_res_out;
+                mul_vfp_s2.valid <= mul_vfp_s1.valid;
+                if (mul_vfp_s1.valid) begin
+                    logic [31:0] fp_product;
+                    fp_product = legv7_fp_ops::fp32_mul(src_a,src_b);
+                    mul_vfp_s2 <= mul_vfp_s1;
+                    acc_low_q <= acc_low;
+                    acc_high_q <= src_c;
+                    add_a <= src_a;
+                    add_b <= src_b;
+                    if (mul_vfp_s1.uop.uclass==UOP_VFP) begin
+                        case (mul_vfp_s1.uop.vfp_op)
+                            VFP_MLA_F32,VFP_MLS_F32: begin
+                                add_a <= src_c;
+                                add_b <= fp_product;
                             end
-                            VFP_ABS: begin
-                                mul_vfp_s1.vfp_wr <= scpass;
-                                mul_vfp_s1.res_lo <= {1'b0,rob[slow_sel_idx].rm_val[30:0]};
-                            end
-                            VFP_MOV_G2S: begin
-                                mul_vfp_s1.vfp_wr <= scpass;
-                                mul_vfp_s1.res_lo <= rob[slow_sel_idx].rn_val;
-                            end
-                            VFP_MOV_S2G: mul_vfp_s1.res_lo <= rob[slow_sel_idx].vn_val;
-                            VFP_MRS: begin
-                                mul_vfp_s1.res_lo   <= rob[slow_sel_idx].uop.sub_op==8 ?
-                                    fpexc : {fpscr_nzcv, fpscr_low};
-                                mul_vfp_s1.res_nzcv <= scpass ? fpscr_nzcv : rob[slow_sel_idx].flg_val;
-                            end
-                            VFP_CMP_F32, VFP_CMPZ_F32: mul_vfp_s1.fpscr_wr <= scpass;
+                            VFP_MUL_F32: mul_vfp_s2.res_lo <= fp_product;
+                            VFP_CMP_F32,VFP_CMPZ_F32:
+                                mul_vfp_s2.res_fpscr <= legv7_fp_ops::fp32_cmp(src_c,
+                                    mul_vfp_s1.uop.vfp_op==VFP_CMPZ_F32 ? 32'd0 : src_b);
                             default: ;
                         endcase
+                    end else begin
+                        mul_vfp_s2.res_lo <= slow_mul_res;
+                        mul_vfp_s2.res_hi <= slow_mul_hi;
                     end
-                end else begin
-                    mul_vfp_s1 <= '0;
+                end
+
+                mul_vfp_s1.valid <= slow_sel_valid;
+                if (slow_sel_valid) begin
+                    rob_entry_t e;
+                    logic scpass;
+                    e = rob[slow_sel_idx];
+                    scpass = eval_cond(e.uop.cond,e.flg_val);
+                    rob[slow_sel_idx].issued <= 1;
+                    mul_vfp_s1.rob_idx <= slow_sel_idx;
+                    mul_vfp_s1.uop <= e.uop;
+                    mul_vfp_s1.cond_pass <= scpass;
+                    mul_vfp_s1.vfp_wr <= scpass && e.uop.uclass==UOP_VFP &&
+                        (e.uop.vfp_op inside {VFP_ADD_F32,VFP_SUB_F32,VFP_MUL_F32,VFP_MLA_F32,
+                                              VFP_MLS_F32,VFP_ABS,VFP_MOV_G2S,VFP_MOV_S2S});
+                    mul_vfp_s1.fpscr_wr <= scpass && e.uop.uclass==UOP_VFP &&
+                        (e.uop.vfp_op inside {VFP_CMP_F32,VFP_CMPZ_F32});
+                    mul_vfp_s1.res_nzcv <= e.flg_val;
+                    mul_vfp_s1.res_q <= 0;
+                    src_a <= e.uop.uclass==UOP_VFP ? e.vn_val : e.rn_val;
+                    src_b <= e.rm_val;
+                    src_c <= e.ra_val;
+                    acc_low <= read_banked_gpr(e.uop.rd,cpsr_mode,cpsr_t,e.uop.pc);
+                    case (e.uop.vfp_op)
+                        VFP_ABS: mul_vfp_s1.res_lo <= {1'b0,e.rm_val[30:0]};
+                        VFP_MOV_G2S: mul_vfp_s1.res_lo <= e.rn_val;
+                        VFP_MOV_S2G: mul_vfp_s1.res_lo <= e.vn_val;
+                        VFP_MRS: begin
+                            mul_vfp_s1.res_lo <= e.uop.sub_op==8 ? fpexc : {fpscr_nzcv,fpscr_low};
+                            if (scpass) mul_vfp_s1.res_nzcv <= fpscr_nzcv;
+                        end
+                        default: mul_vfp_s1.res_lo <= e.rm_val;
+                    endcase
                 end
             end
 
@@ -1603,7 +1678,7 @@ module max9_core
                                     // Hold only the head access until the model accepts it.
                                 end else
 `endif
-                                if (ls_owns_head || ld_complete) begin
+                                if (ls_owns_head || ld_complete || (SYNC_DMEM && dbus_req && !head_is_store)) begin
                                     // Shared CDB3 gives priority to returning reads.
                                 end else if (!d_tlb_hit) begin
                                     ptw_for_ifetch <= 1'b0;
@@ -1626,11 +1701,11 @@ module max9_core
                                                     + 3'(slow_sel_valid) + 3'(branch_valid) + 3'(narrow_v[0]) + 3'(narrow_v[1]);
                                     rob[rob_head].ready     <= 1'b1; // Single-cycle 0-wait completion!
 
+                                    if (hu.mem_wb && hu.uclass!=UOP_VFP)
+                                        rob[rob_head].res_hi <= head_ls_wb;
                                     if (head_is_store) begin
                                         logic [31:0] wval;
                                         wval = sb_pop ? sb[sb_head_slot].data : rob[rob_head].ra_val;
-                                        if (hu.mem_wb && hu.uclass != UOP_VFP)
-                                            write_arch_gpr(hu.rn, cpsr_mode, head_ls_wb);
                                         if (hu.mem_excl) begin
                                             excl_armed <= 1'b0;
                                             if (local_match && (!SMP || strex_ok)) begin
@@ -1667,13 +1742,21 @@ module max9_core
                                                 end
                                             endcase
                                         end
+                                    end else if (SYNC_DMEM) begin
+                                        rob[rob_head].ready <= 0;
+                                        load_pa <= d_tlb_pa;
+                                        mem_state <= LOAD_RETURN;
+                                        if (hu.mem_excl) begin
+                                            excl_armed <= 1;
+                                            excl_paddr <= d_tlb_pa[31:2];
+                                            excl_offset <= d_tlb_pa[1:0];
+                                            excl_size <= hu.mem_size;
+                                        end
                                     end else begin
                                         // Zero-Wait Single-Cycle Load (L1 D$ or Combinational dbus_rpaddr!)
                                         logic [31:0] raw_w, rval;
                                         logic [7:0]  rb;
                                         logic [15:0] rh;
-                                        if (hu.mem_wb && hu.uclass != UOP_VFP && hu.rn != hu.rd)
-                                            write_arch_gpr(hu.rn, cpsr_mode, head_ls_wb);
                                         if (hu.mem_excl) begin
                                             excl_armed <= 1'b1;
                                             excl_paddr <= d_tlb_pa[31:2];
@@ -1709,6 +1792,18 @@ module max9_core
                                         end
                                     end
                                 end
+                            end else if (hu.uclass==UOP_DIV && PATENT_EPOCH>=2032) begin
+                                logic [31:0] a,b;
+                                a=rob[rob_head].rn_val;
+                                b=rob[rob_head].rm_val;
+                                div_quot <= hu.is_signed && a[31] ? -a : a;
+                                div_den <= hu.is_signed && b[31] ? -b : b;
+                                div_neg <= hu.is_signed && (a[31]^b[31]);
+                                div_rem <= 0;
+                                div_left <= 31;
+                                rob[rob_head].issued <= 1;
+                                rob[rob_head].cond_pass <= 1;
+                                mem_state <= DIV_RUN;
                             end else if (hu.uclass inside {UOP_MULTI_MEM,UOP_DUAL_MEM}) begin
                                 logic [4:0] nregs;
                                 nregs                   = popcount16(hu.reglist);
@@ -1744,7 +1839,33 @@ module max9_core
                         end
                     end
 
-                    MEM_PTW_L1: begin
+                    LOAD_RETURN: begin
+                        cdb3_val = extract_load(rob[rob_head].uop,dbus_rdata,load_pa[1:0]);
+                        cdb3_vfp_v = rob[rob_head].uop.uclass==UOP_VFP;
+                        cdb3_v = !cdb3_vfp_v;
+                        rob[rob_head].ready <= 1;
+                        rob[rob_head].res_lo <= cdb3_val;
+                        rob[rob_head].vfp_wr <= cdb3_vfp_v;
+                        mem_state <= MEM_IDLE;
+                    end
+                    DIV_RUN: begin
+                        // Restoring radix-2 division. One subtract and one quotient bit per cycle.
+                        logic [32:0] trial;
+                        logic [31:0] next_q;
+                        trial = {div_rem,div_quot[31]} - {1'b0,div_den};
+                        next_q = {div_quot[30:0],!trial[32]};
+                        div_rem <= trial[32] ? {div_rem[30:0],div_quot[31]} : trial[31:0];
+                        div_quot <= next_q;
+                        div_left <= div_left-1;
+                        if (div_left==0 || div_den==0) begin
+                            cdb3_v = 1;
+                            cdb3_val = div_den==0 ? 0 : (div_neg ? -next_q : next_q);
+                            rob[rob_head].res_lo <= cdb3_val;
+                            rob[rob_head].ready <= 1;
+                            mem_state <= MEM_IDLE;
+                        end
+                    end
+                    MEM_PTW_L1: if (!SYNC_DMEM || !dbus_req) begin
                         if (dbus_rdata[1:0] == 2'b00) begin
                             if (ptw_for_ifetch) begin
                                 enter_prefetch_abort(ptw_va,5'd5);
@@ -1778,7 +1899,7 @@ module max9_core
                         end
                     end
 
-                    MEM_PTW_L2: begin
+                    MEM_PTW_L2: if (!SYNC_DMEM || !dbus_req) begin
                         if (dbus_rdata[1:0] == 2'b00) begin
                             if (ptw_for_ifetch) begin
                                 enter_prefetch_abort(ptw_va,5'd7);
@@ -1848,7 +1969,7 @@ module max9_core
                         end
                     end
 
-                    MEM_MULTI_W: begin
+                    MEM_MULTI_W: if (!SYNC_DMEM || !dbus_req) begin
                         if (multi_fp) begin
                             vfp_s[multi_fp_reg] <= dbus_rdata;
                             multi_fp_reg <= multi_fp_reg+1;
@@ -1968,6 +2089,8 @@ module max9_core
                         path_hist <= {path_hist[94:0], he0.cond_pass && he0.is_ctrl_redirect};
                     end
                     if (he0.cond_pass) begin
+                        if (base_mask(hu0)!=0 && !(hu0.rd_write && hu0.rn==hu0.rd))
+                            write_arch_gpr(hu0.rn,cpsr_mode,he0.res_hi);
                         if (hu0.uclass == UOP_IT) begin
                             cpsr_it <= hu0.sysm;
                         end else if (hu0.uclass == UOP_SVC_SMC) begin
@@ -2160,6 +2283,8 @@ module max9_core
                                 {path_hist[94:0], he1.cond_pass && he1.is_ctrl_redirect};
                         end
                         if (he1.cond_pass) begin
+                            if (base_mask(hu1) != 0 && !(hu1.rd_write && hu1.rn == hu1.rd))
+                                write_arch_gpr(hu1.rn, cpsr_mode, he1.res_hi);
                             if (hu1.rd_write && hu1.rd < 4'd15) begin
                                 write_arch_gpr(hu1.rd, cpsr_mode, he1.res_lo);
                                 if (rat_v[hu1.rd] && rat_tag[hu1.rd] == head1)
@@ -2267,9 +2392,9 @@ module max9_core
                 tail0     = rob_tail;
                 tail1     = rob_tail + 3'd1;
                 ser0_ok   = !is_serializing(fe_uop0) && !it_is_active(cpsr_it);
-                can_disp0 = (rob_count==0 || !blocks_rename(rob[rob_tail-RW'(1)].uop)) &&
+                can_disp0 = !base_conflict(fe_uop0,pending_base) && (rob_count==0 || !blocks_rename(rob[rob_tail-RW'(1)].uop)) &&
                             admit[0] && (int'(rob_count) < DEPTH) && (ser0_ok || (rob_count == 4'd0 && num_retired == 2'd0));
-                can_disp1 = admit[1] && can_disp0 && ser0_ok && !blocks_rename(fe_uop0) && (int'(rob_count) <= DEPTH-2) &&
+                can_disp1 = !base_conflict(fe_uop1,pending_base | base_mask(fe_uop0)) && admit[1] && can_disp0 && ser0_ok && !blocks_rename(fe_uop0) && (int'(rob_count) <= DEPTH-2) &&
                             slot1_fetch_valid && !is_serializing(fe_uop1) &&
                             !bp_pred_taken0 && (fe_uop0.uclass != UOP_BX);
 
@@ -2553,7 +2678,7 @@ module max9_core
                                 rob_entry_t entry;
                                 dest = rob_tail + RW'(j+2);
                                 if (admit[j+2] && num_dispatched==j+2 && int'(rob_count)+j+3<=DEPTH &&
-                                    simple_int(extra_uop[j])) begin
+                                    !base_conflict(extra_uop[j],pending_base) && simple_int(extra_uop[j])) begin
                                     entry = '0;
                                     entry.busy = 1;
                                     entry.uop = extra_uop[j];
@@ -2647,6 +2772,11 @@ module max9_core
             dispatched_width <= num_dispatched;
             // Update ROB Pointers & Occupancy
             if (!pipeline_flushed) begin
+                pending_base <= (pending_base &
+                    ~(num_retired!=0 ? base_mask(rob[rob_head].uop) : 16'd0) &
+                    ~(num_retired>=2 ? base_mask(rob[rob_head + RW'(1)].uop) : 16'd0)) |
+                    (num_dispatched!=0 ? base_mask(fe_uop0) : 16'd0) |
+                    (num_dispatched>=2 ? base_mask(fe_uop1) : 16'd0);
                 rob_head  <= rob_head + {1'b0, num_retired};
                 rob_tail  <= rob_tail + {1'b0, num_dispatched};
                 rob_count <= rob_count + {2'b00, num_dispatched} - {2'b00, num_retired};

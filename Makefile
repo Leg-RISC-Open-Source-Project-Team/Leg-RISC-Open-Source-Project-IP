@@ -27,7 +27,7 @@ RTL_radix-max0-plus := cores/radix-embedded3/rtl/legv7_pkg.sv cores/radix-embedd
 TOP_radix-max9-ultra := radix_max9_ultra_core
 RTL_radix-max9-ultra := cores/radix-max9/rtl/legv7_pkg.sv cores/radix-max9/rtl/legv7_alu_shifter.sv cores/radix-max9/rtl/legv7_a32_decoder.sv cores/radix-max9/rtl/legv7_t32_decoder.sv cores/radix-max9/rtl/legv7_vfp_unit.sv cores/radix-max9/rtl/max9_core.sv cores/radix-max9-ultra/rtl/radix_max9_ultra_core.sv
 
-.PHONY: lint sim lockstep
+.PHONY: lint sim prim lockstep
 lint:
 	@set -e; $(foreach c,$(CORES),$(VERILATOR) --lint-only --sv -Wno-lint -Wno-TIMESCALEMOD -Wno-UNOPTFLAT --top-module $(TOP_$(c)) $(RTL_$(c));)
 	$(VERILATOR) --lint-only --sv --top-module leg_write_arbiter cores/leg-scu/rtl/leg_write_arbiter.sv
@@ -36,6 +36,9 @@ sim:
 	mkdir -p build
 	$(VERILATOR) --binary --timing --sv -Wno-lint -Wno-TIMESCALEMOD -Wno-UNOPTFLAT --Mdir build/scu --top-module tb_leg_scu $(RTL_leg-scu) cores/leg-scu/tb/tb_leg_scu.sv
 	build/scu/Vtb_leg_scu
+
+prim:
+	LEG_SIM=verilator $(PYTHON) common/prim/check.py
 
 lockstep:
 	$(PYTHON) verification/legv7max/run.py

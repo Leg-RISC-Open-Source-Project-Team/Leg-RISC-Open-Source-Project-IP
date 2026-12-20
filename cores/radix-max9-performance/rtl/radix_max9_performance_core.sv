@@ -7,6 +7,7 @@ module radix_max9_performance_core
     parameter logic [31:0] RESET_PC = 32'h0000_0000,
     parameter int CORE_ID = 0,
     parameter bit SMP = 0,
+    parameter bit SYNC_DMEM = 0,
     parameter bit OOO_RAM = 0,
     parameter logic [31:0] RAM_BASE = 32'h40000000
 )(
@@ -70,7 +71,8 @@ module radix_max9_performance_core
     input logic rd_rsp_valid = 0,
     input logic [1:0] rd_rsp_id = 0,
     input logic [31:0] rd_rsp_data = 0,
-    output logic rd_rsp_ready
+    output logic rd_rsp_ready,
+    output logic dbus_ren
 );
     localparam int ROB_ENTRIES = 32;
     max9_core #(
@@ -78,7 +80,7 @@ module radix_max9_performance_core
         .PATENT_EPOCH(PATENT_EPOCH),
         .RESET_PC(RESET_PC),
         .CORE_ID(CORE_ID),
-        .SMP(SMP), .OOO_RAM(OOO_RAM), .RAM_BASE(RAM_BASE),
+        .SMP(SMP), .SYNC_DMEM(SYNC_DMEM), .OOO_RAM(OOO_RAM), .RAM_BASE(RAM_BASE),
         .PERFORMANCE(1), .ULTRA(0)
     ) engine (.ibus_rdata2(0),.ibus_rdata3(0),.*);
 endmodule

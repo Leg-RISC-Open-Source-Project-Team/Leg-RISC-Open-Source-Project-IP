@@ -8,18 +8,7 @@
 // VMLS.F32, and VCMP.F32.
 ////////////////////////////////////////////////////////////////////////////////
 
-module legv7_vfp_unit
-    import legv7_pkg::*;
-(
-    input  vfp_op_e     op,
-    input  logic [31:0] vd_in, // Existing Vd for VMLA/VMLS/VCMP
-    input  logic [31:0] vn_in,
-    input  logic [31:0] vm_in,
-    input  logic [3:0]  fpscr_nzcv_in,
-    output logic [31:0] res_f32,
-    output logic [3:0]  fpscr_nzcv_out
-);
-
+package legv7_fp_ops;
     // Synthesizable IEEE-754 FP32 Multiply (Round-to-Nearest-Even / Truncate normal path)
     function automatic logic [31:0] fp32_mul(input logic [31:0] a, input logic [31:0] b);
         logic        sa, sb, sr;
@@ -125,6 +114,21 @@ module legv7_vfp_unit
             return (a[30:0] > b[30:0]) ? 4'b1000 : 4'b0010;
     endfunction
 
+endpackage
+
+module legv7_vfp_unit
+    import legv7_pkg::*;
+(
+    input  vfp_op_e     op,
+    input  logic [31:0] vd_in, // Existing Vd for VMLA/VMLS/VCMP
+    input  logic [31:0] vn_in,
+    input  logic [31:0] vm_in,
+    input  logic [3:0]  fpscr_nzcv_in,
+    output logic [31:0] res_f32,
+    output logic [3:0]  fpscr_nzcv_out
+);
+
+    import legv7_fp_ops::*;
     logic [31:0] prod_tmp;
     always_comb begin
         res_f32        = vd_in;

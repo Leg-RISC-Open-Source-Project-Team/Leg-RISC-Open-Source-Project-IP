@@ -29,6 +29,7 @@ module tb_performance;
     logic [127:0] pf_data;
     logic pf_req;
     logic [31:0] word2,word3;
+    logic dbus_ren;
     logic rd_valid,rd_rsp_ready,rd_ready=0,rd_rsp_valid=0;
     logic [1:0] rd_id,rd_rsp_id=0;
     logic [31:0] rd_addr,rd_rsp_data=0;
@@ -44,17 +45,26 @@ module tb_performance;
 `else
     radix_max9_performance_core #(
 `endif
+`ifdef SYNC_TEST
+.SYNC_DMEM(1),
+`endif
 `ifdef LSU_TEST
 .OOO_RAM(1),
 `elsif BENCH_OOO
 .OOO_RAM(1),
 `endif
-.PATENT_EPOCH(2026), .RESET_PC(32'h4000_0000)) dut (
+.PATENT_EPOCH(
+`ifdef DIV_TEST
+2032
+`else
+2026
+`endif
+), .RESET_PC(32'h4000_0000)) dut (
 `ifdef ULTRA
         .ibus_rdata2(word2), .ibus_rdata3(word3),
 `endif
 `ifndef BASE_MAX9
-        .rd_valid,.rd_ready,.rd_addr,.rd_id,.rd_rsp_valid,.rd_rsp_ready,.rd_rsp_id,.rd_rsp_data,
+        .dbus_ren,.rd_valid,.rd_ready,.rd_addr,.rd_id,.rd_rsp_valid,.rd_rsp_ready,.rd_rsp_id,.rd_rsp_data,
         .dbus_ready(1'b1), .snoop_valid(1'b0), .snoop_paddr(30'd0),
         .scu_inv_all(1'b0), .strex_ok(1'b1),
         .pf_req, .pf_addr, .pf_ready(pf_req && pf_addr[31:18]==14'h1000),
@@ -78,8 +88,16 @@ module tb_performance;
         word2 = rd32(ibus_paddr+8); word3 = rd32(ibus_paddr+12);
         ibus_rdata0 = rd32({ibus_paddr[31:2], 2'b00});
         ibus_rdata1 = rd32({ibus_paddr[31:2], 2'b00} + 32'd4);
+`ifndef SYNC_TEST
         dbus_rdata  = rd32({dbus_rpaddr[31:2], 2'b00});
+`endif
     end
+`ifdef SYNC_TEST
+    always_ff @(posedge clk) begin
+        if(dbus_ren) dbus_rdata <= rd32(dbus_rpaddr);
+        else dbus_rdata <= 'x;
+    end
+`endif
     always_ff @(posedge clk) begin
         if (rst_n && dbus_req && dbus_we) begin
             if (dbus_paddr[31:18] == 14'h1000) begin
@@ -96,7 +114,9 @@ module tb_performance;
         end
     end
 
-`ifdef LSU_TEST
+`ifdef DIV_TEST
+    `include "divide.svh"
+`elsif LSU_TEST
     `include "lsu.svh"
 `elsif BENCHMARK
     `include "benchmark/monitor.svh"
@@ -200,7 +220,7 @@ module tb_performance;
                     packet_res[k] = `ENGINE.rob[idx].res_lo;
                 end
                 h0 = `ENGINE.rob_head;
-                h1 = `ENGINE.rob_head + 3'd1;
+                h1 = `ENGINE.rob_head + TAG_W'(1);
                 pc0 = `ENGINE.rob[h0].uop.pc;
                 pc1 = `ENGINE.rob[h1].uop.pc;
                 for (int i = 0; i < 15; i++) mid_r[i] = `ENGINE.read_banked_gpr(i[3:0], `ENGINE.cpsr_mode, `ENGINE.cpsr_t, `ENGINE.arch_pc);
@@ -215,6 +235,9 @@ module tb_performance;
                     m_pc   = `ENGINE.rob[h0].seq_pc;
                     if (`ENGINE.rob[h0].cond_pass) begin
                         if (hu0.uclass == UOP_IT) m_it = hu0.sysm;
+                        if (hu0.mem_wb && (hu0.uclass inside {UOP_LOAD, UOP_STORE}) &&
+                            !(hu0.rd_write && hu0.rn == hu0.rd) && hu0.rn < 4'd15)
+                            mid_r[hu0.rn] = `ENGINE.rob[h0].res_hi;
                         if (hu0.rd_write && hu0.rd < 4'd15) mid_r[hu0.rd] = `ENGINE.rob[h0].res_lo;
                         if (hu0.uclass == UOP_MULL && hu0.ra < 4'd15) mid_r[hu0.ra] = `ENGINE.rob[h0].res_hi;
                         if (`ENGINE.rob[h0].vfp_wr) mid_s[hu0.vfp_vd] = `ENGINE.rob[h0].res_lo;

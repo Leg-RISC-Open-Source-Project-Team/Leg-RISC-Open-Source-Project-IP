@@ -40,7 +40,7 @@ def verilate(files, bench, core, defines=()):
         "--Mdir","obj_"+core,"--top-module",bench,
         *("-D"+flag for flag in defines), *(["-DULTRA"] if core=="ultra" else []), *files)
 
-def compile_rtl(core, benchmark=False, lsu=False):
+def compile_rtl(core, benchmark=False, lsu=False, divide=False):
     big = core != "plus"
     cpu = "radix-max9" if big else "radix-max0-performance"
     shared = cpu if big else "radix-embedded3"
@@ -58,6 +58,10 @@ def compile_rtl(core, benchmark=False, lsu=False):
     bench = "tb_performance" if big else "tb_plus"
     flags = ["-d","ULTRA"] if core=="ultra" else []
     defines = ["LSU_TEST"] if lsu else (["BENCHMARK"] + (["BIG_CORE"] if big else [])) if benchmark else []
+    if os.getenv("LEG_SYNC")=="1" and core in ("performance","ultra"):
+        defines.append("SYNC_TEST")
+    if divide:
+        defines.append("DIV_TEST")
     if core=="base":
         defines.append("BASE_MAX9")
     if benchmark and big and os.getenv("LEG_OOO")=="1":
@@ -90,6 +94,31 @@ cases = {
     "c_arm": "mov r0,#37\nmov r1,#64\nbl mix",
     "c_thumb": "mov r0,#37\nmov r1,#64\nblx mix",
     "patch": "adr r0,1f\nmovw r1,#0x402a\nmovt r1,#0xe3a0\nstr r1,[r0]\ndsb sy\nisb sy\nb 1f\nnop\n1: mov r4,#1",
+    "v7_rename": """mov r1,#9
+mov r2,#3
+cmp r1,r2
+moveq r1,#7
+addne r2,r1,#4
+addeq r2,r1,#5
+add r3,r1,r2
+sub r4,sp,#64
+str r3,[r4],#4
+add r5,r3,#1
+ldr r6,[r4,#-4]!
+add r7,r5,r6
+sub r8,sp,r4
+""",
+    "v7_fmac": """mov r0,#0x40000000
+vmov s0,r0
+vmov s1,r0
+vmov s2,r0
+vmla.f32 s2,s0,s1
+vmul.f32 s3,s2,s1
+vmls.f32 s3,s0,s1
+vadd.f32 s4,s2,s3
+vsub.f32 s5,s4,s1
+vmov r1,s5
+""",
     "v7_order": """dmb ish
 dsb ish
 dmb ishst

@@ -29,6 +29,9 @@ jobs:
       - name: LegSCU monitor regression
         run: make sim
 
+      - name: Common primitives regression (FPGA & ASIC model)
+        run: make prim
+
   processor:
     name: Build and simulate ${{ matrix.cpu }}
     runs-on: ubuntu-24.04

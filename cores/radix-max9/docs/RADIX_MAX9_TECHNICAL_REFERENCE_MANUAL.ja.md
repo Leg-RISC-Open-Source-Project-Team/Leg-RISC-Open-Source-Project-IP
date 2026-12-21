@@ -11,7 +11,7 @@
 
 **`Radix-Max9`** は **`Leg Radix`** ファミリのフラッグシップとなる **32 ビット 2 命令同時発行アウトオブオーダ（2-Wide Out-of-Order Superscalar）アプリケーションプロセッサ IP コア**であり、標準 SystemVerilog-2012 コア（`rtl/`）に加えて **Zynq-7020 `S_AXI_HP0` (64MB DDR3) Linux SoC サブシステム**（`linux_soc/`）を同梱しています。
 
-- **Tomasulo レジスタリネーミング＋8 エントリ 2 命令同時リタイア ROB**：整数 `RAT`、32 単精度レジスタ `VRAT`、フラグ `FRAT` の 3 ドメインリネーミングと 4 並列実行パイプ（整数 ALU×2、乗除算＋**IEEE-754 `VFPv3-D16`**、L1 D$＋**2 段ハードウェア `VMSAv7` PTW**）を備え、理論ピーク **`2.000 IPC`**・Mizar Z7 実機計測 **`1.918 IPC`** を達成しています。
+- **Tomasulo レジスタリネーミング＋16 エントリ 2 命令同時リタイア ROB**：整数 `RAT`、32 単精度レジスタ `VRAT`、フラグ `FRAT` の 3 ドメインリネーミングと 4 並列実行パイプ（整数 ALU×2、乗除算＋**IEEE-754 `VFPv3-D16`**、L1 D$＋**2 段ハードウェア `VMSAv7` PTW**）を備え、理論ピーク **`2.000 IPC`**・Mizar Z7 実機計測 **`1.918 IPC`** を達成しています。
 - **Linux 対応 CP15 `VMSAv7` MMU＆遅延 VFP 切替**：`TTBR0`/`TTBR1` (`TTBCR.N`) アドレス空間分割、8-bit `ASID` (`CONTEXTIDR` + `nG` ビット)、`VBAR` 高位仮想ベクタ、`TPIDR*` TLS レジスタ、`TLBIMVA`/`TLBIASID`、`SRS`/`RFE`、`LDM^`/`STM^`、および `FPEXC.EN=0` トラップによる**遅延浮動小数点コンテキストスイッチ（Lazy VFP Switch）**を完全実装しています。
 
 ---

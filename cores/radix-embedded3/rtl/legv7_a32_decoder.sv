@@ -448,7 +448,8 @@ module legv7_a32_decoder
                 if (instr[25]) begin
                     uop.use_imm     = 1'b1;
                     uop.imm32       = exp_imm[31:0];
-                    uop.imm_c_valid = 1'b1;
+                    // Unrotated logical immediates preserve the execution-time C flag.
+                    uop.imm_c_valid = instr[11:8] != 4'd0;
                     uop.imm_c       = exp_imm[32];
                 end else begin
                     uop.use_imm = 1'b0;

@@ -31,14 +31,16 @@ make lockstep
 
 ### 处理器系列
 
+Max9、Max9Performance 和 Max9Ultra 共用参数化后端。Max0Plus 与 Max0Performance 共用另一套 RTL。Max0 独立实现。
+
 <details open>
 <summary><strong>Leg Radix-Max9 Series</strong>　Max9Ultra · Max9Performance · Max9</summary>
 
 | 代号 | 架构定位 | 核心特点 | 验证状态 | 技术手册 |
 | :--- | :--- | :--- | :--- | :--- |
-| [**Max9Ultra**](./cores/radix-max9-ultra/) | Legv7Max | A32 4 宽解码 · 最多 6 发射<br>4 宽退休 · 64 项 ROB | QEMU 4,272/4,272 · CRC32 ✓<br>异常 **11/11** · 峰值 **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max9Performance**](./cores/radix-max9-performance/) | Legv7Max | A32 2 宽解码 · 实测 4 发射<br>2 宽退休 · 32 项 ROB | QEMU 4,272/4,272 · CRC32 ✓<br>异常 **11/11** · 峰值 **2.00 IPC** | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max9**](./cores/radix-max9/) | Legv7Max | 乱序双发 + MMU + VFPv3 | Zynq-7020 实板通过（1.92 IPC，Linux VMM） | [中](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9Ultra**](./cores/radix-max9-ultra/)<br>`Simulation Verified` | Legv7Max | A32 4 宽解码 · 最多 6 发射<br>4 宽退休 · 64 项 ROB | QEMU 54,156/54,156 · CRC32 ✓<br>异常 **11/11** · 峰值 **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9Performance**](./cores/radix-max9-performance/)<br>`Simulation Verified` | Legv7Max | A32 2 宽解码 · 实测 4 发射<br>2 宽退休 · 32 项 ROB | QEMU 54,156/54,156 · CRC32 ✓<br>异常 **11/11** · 峰值 **2.00 IPC** | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9**](./cores/radix-max9/)<br>`Simulation Verified` · ROB 16 | Legv7Max | 乱序双发 + MMU + VFPv3 | 首发 8 项 ROB 版实板（1.92 IPC，Linux-Ready VMM/MMU 行为验收（未引导完整内核）） | [中](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 </details>
 
@@ -47,9 +49,9 @@ make lockstep
 
 | 代号 | 架构定位 | 核心特点 | 验证状态 | 技术手册 |
 | :--- | :--- | :--- | :--- | :--- |
-| [**Max0Performance**](./cores/radix-max0-performance/) | Legv7Max | 受限双译 + 部分双发 + MMU | QEMU A7 **26/26** · 100%<br>双核 1.84 IPC | [中](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max0Plus**](./cores/radix-max0-plus/) | Legv7Max | 单发射顺序执行，4 项 TLB | QEMU 4,272/4,272 · CRC32 ✓<br>双核 **1.54 IPC** · XC7Z020 **38,210 LUT**¹ | [中](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max0**](./cores/radix-max0/) | Legv6Max | 1–4 核一致 SMP + MMU + VFP | Zynq-7020 实板通过（4 核 OS 2.96 IPC） | [中](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max0Performance**](./cores/radix-max0-performance/)<br>`Simulation Verified` | Legv7Max | 受限双译 + 部分双发 + MMU | QEMU A7 **26/26** · 100%<br>双核 1.84 IPC | [中](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max0Plus**](./cores/radix-max0-plus/)<br>`FPGA OOC` | Legv7Max | 单发射顺序执行，4 项 TLB | QEMU 54,156/54,156 · CRC32 ✓<br>双核 **1.54 IPC** · XC7Z020 **38,210 LUT**¹ | [中](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max0**](./cores/radix-max0/)<br>`Board Tested` | Legv6Max | 1–4 核一致 SMP + MMU + VFP | Zynq-7020 实板通过（4 核 OS 2.96 IPC） | [中](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 </details>
 
@@ -58,7 +60,7 @@ make lockstep
 
 | 代号 | 架构定位 | 核心特点 | 验证状态 | 技术手册 |
 | :--- | :--- | :--- | :--- | :--- |
-| [**RT4**](./cores/radix-rt4/) | Legv7Realtime | 顺序双发 + TCM + 8 区 MPU + FIQ | Zynq-7020 实板通过（CoreMark 3.92） | [中](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**RT4**](./cores/radix-rt4/)<br>`Board Tested` | Legv7Realtime | 顺序双发 + TCM + 8 区 MPU + FIQ | Zynq-7020 实板通过（CoreMark 3.92） | [中](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 </details>
 
@@ -67,9 +69,9 @@ make lockstep
 
 | 代号 | 架构定位 | 核心特点 | 验证状态 | 技术手册 |
 | :--- | :--- | :--- | :--- | :--- |
-| [**Embedded3**](./cores/radix-embedded3/) | Legv7Embedded | 3 级哈佛 + 硬件除法 + BASEPRI | Zynq-7020 单/四核实板通过（FreeRTOS） | [中](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Embedded0Plus**](./cores/radix-embedded0plus/) | Legv6Embedded | 2 级管线 + 1 拍快口 + MPU | Zynq-7020 实板通过（21% LUT，双核 1.65 IPC） | [中](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Embedded0**](./cores/radix-embedded0/) | Legv6Embedded | 3 级极简管线 + 32-IRQ | Zynq-7020 实板通过（18% LUT，FreeRTOS） | [中](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Embedded3**](./cores/radix-embedded3/)<br>`Board Tested` | Legv7Embedded | 3 级哈佛 + 硬件除法 + BASEPRI | Zynq-7020 单/四核实板通过（FreeRTOS） | [中](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Embedded0Plus**](./cores/radix-embedded0plus/)<br>`Board Tested` | Legv6Embedded | 2 级管线 + 1 拍快口 + MPU | Zynq-7020 实板通过（21% LUT，双核 1.65 IPC） | [中](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Embedded0**](./cores/radix-embedded0/)<br>`Board Tested` | Legv6Embedded | 3 级极简管线 + 32-IRQ | Zynq-7020 实板通过（18% LUT，FreeRTOS） | [中](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 </details>
 
@@ -89,8 +91,12 @@ make lockstep
 
 | Max0Plus | Max9Performance | Max9Ultra |
 | ---: | ---: | ---: |
-| 308,830 | 207,697（`armv7ve` 207,419） | 190,509（`armv7ve` 191,728） |
+| 308,830 | 207,697（`armv7ve` 207,419） | 190,093（`armv7ve` 191,728） |
 
 ¹ Max0Plus 的面积数据来自浮点流水线改动前的独立综合。
 
 [Changelog](CHANGELOG.md) · [Apache-2.0](LICENSE) · [Policy](PATENT_AND_TRADEMARK_POLICY.md)
+
+---
+
+架构取舍、专利核验和验收由人负责。AI 协助编写 RTL、测试向量和三语文档。验证结论以 QEMU 锁步、Verilator / XSIM 仿真、综合或实板报告为准。

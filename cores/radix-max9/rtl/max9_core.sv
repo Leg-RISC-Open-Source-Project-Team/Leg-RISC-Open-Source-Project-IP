@@ -1,21 +1,9 @@
 `timescale 1ns / 1ps
 ////////////////////////////////////////////////////////////////////////////////
 // max9_core.sv
-// Clean-Room Legv7Max 2-Wide Superscalar Out-of-Order Application Processor
-// ("Leg Radix-Max9": 2.00 Theoretical Peak Commit IPC)
-//
-// Patent-Safe Clean-Room Microarchitecture (2026-12-16 Baseline):
-// - 2-Wide Fetch (64-bit/cycle) + Dual A32/T32 Variable-Length Decoders
-// - Dual-slot 32-counter base predictor, optional tagged history bank and 32-entry BTB
-// - 2-Wide Tomasulo Register Rename (GPR RAT, 32-reg VFP VRAT, Flag FRAT;
-//   intra-pair dependency forwarding; NO zero-cycle MOV rename per US10528355B2)
-// - 8/32/64-entry Reorder Buffer (ROB) with 2-Wide In-Order Retirement
-//   (Theoretical Peak Commit IPC = 2.00 IPC, 2-wide superscalar in-order retirement!)
-// - 4 Concurrent Execution Pipes:
-//     * Pipe 0 (CDB0): 1-cycle Out-of-Order Fast Integer/Branch ALU 0
-//     * Pipe 1 (CDB1): 1-cycle Out-of-Order Fast Integer ALU 1
-//     * Pipe 2 (CDB2): 3-cycle Pipelined 32/64-bit Multiplier & IEEE-754 VFPv3
-//     * Pipe 3 (LSU) : Zero-Wait Single-Cycle L1 D$ + 2-Level VMSAv7 MMU/TLB
+// Legv7Max out-of-order family. Max9 and Performance decode/retire two,
+// Ultra up to four A32 instructions. ROB depth is 16 / 32 / 64.
+// Ultra adds two narrow integer lanes to the shared execution backend.
 ////////////////////////////////////////////////////////////////////////////////
 
 module max9_core
@@ -29,7 +17,7 @@ module max9_core
     parameter bit SMP = 0,
     parameter bit PERFORMANCE = 0,
     parameter bit ULTRA = 0,
-    parameter int ROB_ENTRIES = ULTRA ? 64 : (PERFORMANCE ? 32 : 8),
+    parameter int ROB_ENTRIES = ULTRA ? 64 : (PERFORMANCE ? 32 : 16),
     parameter bit SYNC_DMEM = 0,
     parameter bit OOO_RAM = 0,
     parameter logic [31:0] RAM_BASE = 32'h40000000,
@@ -100,11 +88,11 @@ module max9_core
     input logic [31:0] ibus_rdata3 = 0,
     // Optional non-faulting 256 KiB RAM read port. Return each ID once.
     output logic rd_valid,
-    output logic [1:0] rd_id,
+    output logic [(ULTRA ? 2 : 1):0] rd_id,
     output logic [31:0] rd_addr,
     input logic rd_ready = 0,
     input logic rd_rsp_valid = 0,
-    input logic [1:0] rd_rsp_id = 0,
+    input logic [(ULTRA ? 2 : 1):0] rd_rsp_id = 0,
     input logic [31:0] rd_rsp_data = 0,
     output logic rd_rsp_ready,
     output logic dbus_ren
@@ -493,7 +481,6 @@ module max9_core
             .lookup_pc       (fetch_pc),
             .cpsr_t          (cpsr_t),
             .cpsr_it         (cpsr_it),
-            .carry_in        (cpsr_nzcv[1]),
             .hit             (dsb_hit),
             .out_uop0        (dsb_uop0),
             .out_uop1        (dsb_uop1),
@@ -537,8 +524,8 @@ module max9_core
     function automatic logic simple_int(input leg_uop_t u);
         return u.valid && !u.illegal && !u.quarantined && u.uclass==UOP_ALU &&
             u.cond==4'he && !u.set_flags && u.rd_write && u.rd<15 && u.rn<15 &&
-            (u.use_imm || (u.rm<15 && !u.sh_by_reg && u.sh_amt==0 && u.sh_type==0)) &&
-            u.alu_op inside {ALU_ADD,ALU_SUB,ALU_AND,ALU_EOR,ALU_ORR};
+            (u.use_imm || (u.rm<15 && !u.sh_by_reg && u.sh_type==0)) &&
+            u.alu_op inside {ALU_ADD,ALU_SUB,ALU_AND,ALU_EOR,ALU_ORR,ALU_MOV,ALU_BIC,ALU_MVN};
     endfunction
 
     // General Ultra 3rd/4th lane eligibility (excludes branches/serializing/VFP/cond!=AL)
@@ -866,7 +853,12 @@ module max9_core
             fast1_ooo=fast1_idx!=rob_head && !rob[rob_head].ready;
             branch_valid=chosen[BR]; branch_idx=winner[BR];
             narrow_v[0]=extra_chosen[0];
-            narrow_v[1]=extra_chosen[1] && !branch_valid;
+            // Reserve the sixth slot for memory when both integer pipes,
+            // the branch, long pipe and first narrow pipe are all selected.
+            narrow_v[1]=extra_chosen[1] && !(chosen[INT0] && chosen[INT1] &&
+                chosen[BR] && chosen[LONG_OP] && extra_chosen[0] &&
+                (rob[rob_head].uop.uclass inside {UOP_LOAD,UOP_STORE,UOP_VFP} ||
+                 ld_alloc || ld_forward || sb_push));
             narrow_idx[0]=extra_winner[0];
             narrow_idx[1]=extra_winner[1];
         end
@@ -891,7 +883,7 @@ module max9_core
                             rob[idx].rn_rdy && rob[idx].rm_rdy && rob[idx].ra_rdy && rob[idx].flg_rdy) begin
                             if (PERFORMANCE && rob[idx].uop.uclass == UOP_BRANCH &&
                                 !rob[idx].uop.branch_link) begin
-                                if (!branch_valid && !narrow_v[1]) begin
+                                if (!branch_valid) begin
                                     branch_valid = 1;
                                     branch_idx = idx;
                                 end
@@ -909,7 +901,7 @@ module max9_core
                                 if (!narrow_v[0]) begin
                                     narrow_v[0] = 1;
                                     narrow_idx[0] = idx;
-                                end else if (!branch_valid && !narrow_v[1]) begin
+                                end else if (!narrow_v[1]) begin
                                     narrow_v[1] = 1;
                                     narrow_idx[1] = idx;
                                 end
@@ -927,15 +919,17 @@ module max9_core
 
     end
 
-    // Two simple integer execution paths. The last shares a selection
-    // slot with the branch unit. No new multipliers, LSU or flag ports.
+    // Two simple integer execution paths. Independent of the branch unit. No new multipliers, LSU or flag ports.
     for (genvar j=0;j<2;j++) begin : narrow
         always_comb begin
             logic [31:0] a,b;
             a = rob[narrow_idx[j]].rn_val;
             b = rob[narrow_idx[j]].uop.use_imm ?
-                rob[narrow_idx[j]].uop.imm32 : rob[narrow_idx[j]].rm_val;
+                rob[narrow_idx[j]].uop.imm32 : rob[narrow_idx[j]].rm_val << rob[narrow_idx[j]].uop.sh_amt;
             case (rob[narrow_idx[j]].uop.alu_op)
+                ALU_MOV: narrow_val[j] = b;
+                ALU_MVN: narrow_val[j] = ~b;
+                ALU_BIC: narrow_val[j] = a & ~b;
                 ALU_SUB: narrow_val[j] = a-b;
                 ALU_AND: narrow_val[j] = a&b;
                 ALU_EOR: narrow_val[j] = a^b;
@@ -1340,7 +1334,10 @@ module max9_core
     // Speculative stores never leave the core before reaching the ROB head.
     // Unified OOO LSU works across OOO_RAM=1, zero-wait RAM, and SYNC_DMEM=1,
     // supporting pre/post-index mem_wb, register offsets, and SB-to-Load forwarding.
-    localparam int NM   = PERFORMANCE ? 4 : 2;
+    localparam int MID_W = ULTRA ? 3 : 2;
+    localparam int NM = ULTRA ? 8 : (PERFORMANCE ? 4 : 2);
+    logic stalled_req;
+    logic [MID_W-1:0] stalled_id;
     typedef struct packed {
         logic valid;
         logic [RW-1:0] tag;
@@ -1357,7 +1354,25 @@ module max9_core
     miss_t misses[0:NM-1];
     logic sb_push, sb_pop, ld_alloc, ld_forward, ld_complete;
     logic [SB_W-1:0] sb_slot, sb_head_slot;
-    logic [1:0] free_id;
+    logic [MID_W-1:0] free_id;
+    logic mshr_blocked, sb_blocked, lsu_stopped;
+    logic [31:0] rob_full, mshr_full, sb_full, iq_bank_full, lsu_stop_cycles;
+    // Occupancy and scan-stop cycles can overlap. IQ counts denied first slots.
+    always_ff @(posedge clk) begin
+        if (!rst_n) begin
+            rob_full <= 0;
+            mshr_full <= 0;
+            sb_full <= 0;
+            iq_bank_full <= 0;
+            lsu_stop_cycles <= 0;
+        end else if (PERFORMANCE) begin
+            if (int'(rob_count)==DEPTH) rob_full <= rob_full+1;
+            if (mshr_blocked) mshr_full <= mshr_full+1;
+            if (sb_blocked) sb_full <= sb_full+1;
+            if (fe_uop0.valid && !admit[0]) iq_bank_full <= iq_bank_full+1;
+            if (lsu_stopped) lsu_stop_cycles <= lsu_stop_cycles+1;
+        end
+    end
     logic [RW-1:0] ls_st_tag, ls_ld_tag, return_tag;
     logic [31:0] ls_st_addr, forward_data;
     logic ls_owns_head;
@@ -1435,11 +1450,12 @@ module max9_core
         ld_complete=0;
         if (OOO_RAM) begin
             for(int m=0;m<NM;m++) begin
-                if(!misses[m].valid) begin have_id=1; free_id=2'(m); end
-                if(misses[m].valid && !misses[m].sent) begin
-                    rd_valid=rst_n; rd_id=2'(m); rd_addr={misses[m].addr[31:2],2'b0};
+                if(!misses[m].valid) begin have_id=1; free_id=MID_W'(m); end
+                if(misses[m].valid && !misses[m].sent &&
+                   (!stalled_req || stalled_id==MID_W'(m))) begin
+                    rd_valid=rst_n; rd_id=MID_W'(m); rd_addr={misses[m].addr[31:2],2'b0};
                 end
-                if(rd_rsp_ready && rd_rsp_valid && rd_rsp_id==2'(m) &&
+                if(rd_rsp_ready && rd_rsp_valid && rd_rsp_id==MID_W'(m) &&
                    misses[m].valid && misses[m].sent && !misses[m].killed) begin
                     ld_complete=1; return_tag=misses[m].tag;
                     return_addr=misses[m].addr;
@@ -1447,8 +1463,6 @@ module max9_core
                         merged_data[8*b+:8]=misses[m].data[8*b+:8];
                 end
             end
-            // Keep a stalled request stable. Only one unsent request at a time.
-            if(rd_valid && !rd_ready) have_id=0;
         end
         for(int s=0;s<SB_ENTRIES;s++) begin
             occupied[s]=sb[s].valid;
@@ -1482,7 +1496,8 @@ module max9_core
                 ls_fast_want = 1'b1;
             // A completed fence or device access can still be waiting for retirement.
             if(i<int'(rob_count) && rob[t].busy &&
-               (is_serializing(u) || u.uclass==UOP_VFP ||
+               (is_serializing(u) ||
+                (u.uclass==UOP_VFP && u.vfp_op inside {VFP_LDR_32,VFP_STR_32}) ||
                 (!rob[t].ready && (u.uclass inside {UOP_LOAD,UOP_STORE}) && !eligible))) stop=1;
             if(!stop && i<int'(rob_count) && rob[t].busy && !rob[t].ready) begin
                 if(u.uclass==UOP_STORE) begin
@@ -1558,7 +1573,20 @@ module max9_core
                 end
             end
         end
+        mshr_blocked = ls_ooo_mode && !have_id;
+        sb_blocked = ls_enabled && !have_sb;
+        lsu_stopped = ls_enabled && stop;
     end
+    // A stalled transaction owns the bus, not the remaining miss slots.
+    // A redirect marks its response killed but must not withdraw VALID.
+    always_ff @(posedge clk) begin
+        if (!rst_n) stalled_req <= 0;
+        else begin
+            stalled_req <= rd_valid && !rd_ready;
+            if (rd_valid && !rd_ready) stalled_id <= rd_id;
+        end
+    end
+
     // Normal loads present an address at edge N and consume the SRAM output at N+1.
     // PTW and multi-register reads already have a registered request address.
     logic [31:0] load_pa;
@@ -3316,7 +3344,7 @@ module max9_core
                 if (OOO_RAM) begin
                     if(rd_valid && rd_ready) misses[rd_id].sent <= 1;
                     for(int m=0;m<NM;m++) begin
-                        if(rd_rsp_valid && rd_rsp_ready && rd_rsp_id==2'(m) && misses[m].sent)
+                        if(rd_rsp_valid && rd_rsp_ready && rd_rsp_id==MID_W'(m) && misses[m].sent)
                             misses[m].valid <= 0;
                         if(pipeline_flushed) misses[m].killed <= 1;
                     end

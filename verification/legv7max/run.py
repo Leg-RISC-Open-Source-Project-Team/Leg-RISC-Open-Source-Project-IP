@@ -27,7 +27,7 @@ def verilate(files, bench, core, defines=()):
     for i,source in enumerate(files):
         path=Path(source)
         body=path.read_text(encoding="utf-8")
-        normalized=re.sub(r"(?m)^([ \t]*input\s+logic[^,\n=()]*)=\s*[\w']+(?=,|$)",r"\1",body)
+        normalized=re.sub(r"(?m)^([ \t]*input\s+logic[^,\n=]*)=\s*[\w']+(?=,|$)",r"\1",body)
         if normalized!=body:
             Path(path.name).write_text(normalized,encoding="utf-8")
             files[i]=path.name
@@ -74,6 +74,14 @@ def compile_rtl(core, benchmark=False, lsu=False, divide=False):
 
 # All cases start in ARM state. Terminate at a known address, never by prefix matching.
 cases = {
+    "v7_fpscr": """movw r0,#0x15
+movt r0,#0x01c0
+vmsr fpscr,r0
+vmrs r1,fpscr
+mov r0,#0
+vmsr fpscr,r0
+vmrs r2,fpscr
+""",
     "peak": ".rept 136\n" + "".join(f"add r{i},r{i},#{i+1}\n" for i in range(8)) + ".endr",
     "chain": ".rept 256\nadd r0,r0,#1\n.endr",
     # The multiply holds the head while the younger ALUs wait for r7.
@@ -219,6 +227,11 @@ smlabb r11,r0,r1,r4
     "vfp": "mov r0,#0x3f800000\nvmov s0,r0\nvmov s1,r0\n.rept 24\nvadd.f32 s1,s1,s0\nvmov r2,s1\n.endr",
 }
 
+if os.getenv("LEG_RANDOM") == "1":
+    from random_stream import streams
+    cases.update(streams())
+
+
 def golden():
     Path("vec.hex").write_text("00000000\n")
     manifest = {}
@@ -253,7 +266,7 @@ def simulate(core):
     manifest = json.loads(Path("manifest.json").read_text())
     with open("cases.txt","w") as f:
         for name,halt in manifest.items():
-            if core=="base" and not name.startswith("v7_"):
+            if core=="base" and not name.startswith(("v7_", "rand_", "carry_loop", "thumb")):
                 continue
             if core=="plus":
                 print(name,end=" ",file=f)

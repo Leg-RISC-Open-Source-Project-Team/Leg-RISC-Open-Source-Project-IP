@@ -36,9 +36,11 @@ def check(cases, selected=None):
             stress[core]=stats
         results = {}
         for name in cases:
-            if core=="base" and not name.startswith("v7_"):
+            if core=="base" and not name.startswith(("v7_", "rand_", "carry_loop", "thumb")):
                 continue
             golden = read(name+".gold")
+            if name.startswith("rand_") and len(golden)-1 != (3086 if "_a32_" in name else 3089):
+                raise AssertionError(name+" incomplete random stream")
             trace = core+"_"+name+".rtl"
             actual = read(trace)
             if len(actual) != len(golden) or len(actual)<2 or golden[-1]["r"][15]!=manifest[name]:
@@ -82,7 +84,7 @@ def check(cases, selected=None):
                 backend = re.search(r"BACKEND "+re.escape(trace)+r"\s+(\d+) (\d+) (\d+)",log)
                 issue, occupancy, ooo = map(int,backend.groups())
                 metrics.update(max_issue=issue, max_rob=occupancy, out_of_order=ooo)
-                if metrics["max_dispatch"]>width or occupancy>(64 if width==4 else 32) or issue>(6 if width==4 else 5):
+                if metrics["max_dispatch"]>width or occupancy>(16 if core=="base" else 64 if width==4 else 32) or issue>(6 if width==4 else 5):
                     raise AssertionError(trace+" exceeded architecture limits")
                 if name=="fill" and occupancy!=(64 if width==4 else 32):
                     raise AssertionError(trace+" never filled ROB")

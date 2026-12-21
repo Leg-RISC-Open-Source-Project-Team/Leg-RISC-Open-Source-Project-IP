@@ -444,7 +444,8 @@ module legv7_t32_decoder
                     uop.rd_write    = (hw1[11:8] != 4'hF) || !hw0[4];
                     uop.use_imm     = 1'b1;
                     uop.imm32       = mod_imm[31:0];
-                    uop.imm_c_valid = 1'b1;
+                    // Unrotated logical immediates preserve the execution-time C flag.
+                    uop.imm_c_valid = {hw0[10],hw1[14]} != 2'd0;
                     uop.imm_c       = mod_imm[32];
                     case (hw0[8:5])
                         4'h0: uop.alu_op = (hw1[11:8] == 4'hF && hw0[4]) ? ALU_TST : ALU_AND;

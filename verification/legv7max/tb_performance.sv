@@ -4,7 +4,7 @@ module tb_performance;
     import legv7_pkg::*;
 `ifdef BASE_MAX9
     `define ENGINE dut.u_radix_max9
-    localparam int TAG_W=3;
+    localparam int TAG_W=4;
 `else
     `define ENGINE dut.engine
 `ifdef ULTRA
@@ -31,7 +31,8 @@ module tb_performance;
     logic [31:0] word2,word3;
     logic dbus_ren;
     logic rd_valid,rd_rsp_ready,rd_ready=0,rd_rsp_valid=0;
-    logic [1:0] rd_id,rd_rsp_id=0;
+    localparam int MID_W = TAG_W==6 ? 3 : 2;
+    logic [MID_W-1:0] rd_id,rd_rsp_id=0;
     logic [31:0] rd_addr,rd_rsp_data=0;
     logic [31:0] ram     [0:65535];
     logic [31:0] vec_ram [0:1023];
@@ -161,19 +162,19 @@ module tb_performance;
     end
 
     task automatic rec(input int step, input logic [31:0] epc, input logic [31:0] r [0:15], input logic [31:0] psr,
-                       input logic [31:0] s [0:31], input logic [3:0] fnzcv, input int dual);
+                       input logic [31:0] s [0:31], input logic [31:0] fnzcv, input int dual);
         $fwrite(fd, "{\"step\":%0d,\"exec_pc\":%0d,\"r\":[", step, epc);
         for (int i = 0; i < 15; i++) $fwrite(fd, "%0d,", r[i]);
         $fwrite(fd, "%0d],\"psr\":%0d,\"s\":[", r[15], psr);
         for (int i = 0; i < 31; i++) $fwrite(fd, "%0d,", s[i]);
-        $fwrite(fd, "%0d],\"fpscr\":%0d,\"dual\":%0d}\n", s[31], {fnzcv, 28'd0}, dual);
+        $fwrite(fd, "%0d],\"fpscr\":%0d,\"dual\":%0d}\n", s[31], fnzcv, dual);
     endtask
-    task automatic sample(output logic [31:0] r [0:15], output logic [31:0] psr, output logic [31:0] s [0:31], output logic [3:0] fz);
+    task automatic sample(output logic [31:0] r [0:15], output logic [31:0] psr, output logic [31:0] s [0:31], output logic [31:0] fz);
         for (int i = 0; i < 15; i++) r[i] = `ENGINE.read_banked_gpr(i[3:0], `ENGINE.cpsr_mode, `ENGINE.cpsr_t, `ENGINE.arch_pc);
         r[15] = `ENGINE.arch_pc;
         psr   = `ENGINE.dbg_cpsr;
         for (int i = 0; i < 32; i++) s[i] = `ENGINE.vfp_s[i];
-        fz = `ENGINE.fpscr_nzcv;
+        fz = {`ENGINE.fpscr_nzcv,`ENGINE.fpscr_low};
     endtask
 
     task automatic run_one(input logic [31:0] halt_pc, input int max_steps);
@@ -187,7 +188,7 @@ module tb_performance;
         logic [31:0] cur_r [0:15];
         logic [31:0] mid_s [0:31];
         logic [31:0] cur_s [0:31];
-        logic [3:0]  mid_f, cur_f;
+        logic [31:0] mid_f, cur_f;
         for (int i = 0; i < 65536; i++) ram[i] = 32'd0;
         for (int i = 0; i < 1024; i++) vec_ram[i] = 32'd0;
         $readmemh(g_mhex, ram);
@@ -227,7 +228,7 @@ module tb_performance;
                 pc1 = `ENGINE.rob[h1].uop.pc;
                 for (int i = 0; i < 15; i++) mid_r[i] = `ENGINE.read_banked_gpr(i[3:0], `ENGINE.cpsr_mode, `ENGINE.cpsr_t, `ENGINE.arch_pc);
                 for (int i = 0; i < 32; i++) mid_s[i] = `ENGINE.vfp_s[i];
-                mid_f = `ENGINE.fpscr_nzcv;
+                mid_f = {`ENGINE.fpscr_nzcv,`ENGINE.fpscr_low};
                 if (`ENGINE.rob_count > 4'd0 && `ENGINE.rob[h0].busy && `ENGINE.rob[h0].ready) begin
                     logic [3:0] m_nzcv; logic m_q, m_t; logic [7:0] m_it; logic [31:0] m_pc;
                     leg_uop_t hu0;
@@ -243,7 +244,7 @@ module tb_performance;
                         if (hu0.rd_write && hu0.rd < 4'd15) mid_r[hu0.rd] = `ENGINE.rob[h0].res_lo;
                         if (hu0.uclass == UOP_MULL && hu0.ra < 4'd15) mid_r[hu0.ra] = `ENGINE.rob[h0].res_hi;
                         if (`ENGINE.rob[h0].vfp_wr) mid_s[hu0.vfp_vd] = `ENGINE.rob[h0].res_lo;
-                        if (`ENGINE.rob[h0].fpscr_wr) mid_f = `ENGINE.rob[h0].res_fpscr_nzcv;
+                        if (`ENGINE.rob[h0].fpscr_wr) mid_f[31:28] = `ENGINE.rob[h0].res_fpscr_nzcv;
                         if (hu0.set_flags && !(hu0.rd_write && hu0.rd == 4'd15)) m_nzcv = `ENGINE.rob[h0].res_nzcv;
                         if (hu0.uclass==UOP_MISC || (hu0.uclass==UOP_MUL && hu0.sub_op==4))
                             m_q |= `ENGINE.rob[h0].res_q;
@@ -316,6 +317,8 @@ module tb_performance;
         $display("PACKETS %s %0d %0d",g_outf,`ENGINE.perf_quad_packets,`ENGINE.perf_dispatch_packets);
         $display("DISPATCH %s %0d",g_outf,max_dispatch);
         $display("BACKEND %s %0d %0d %0d",g_outf,max_issued,max_rob,`ENGINE.perf_ooo_execs);
+        $display("PRESSURE %s rob=%0d mshr=%0d sb=%0d iq=%0d stop=%0d", g_outf,
+                `ENGINE.rob_full,`ENGINE.mshr_full,`ENGINE.sb_full,`ENGINE.iq_bank_full,`ENGINE.lsu_stop_cycles);
         $display("RESULT %s %0d %0d %0d %0d",g_outf,step,`ENGINE.perf_cycles,window_cycles,peak_width);
         $fclose(fd);
         // Allow the last registered write to reach the memory array.

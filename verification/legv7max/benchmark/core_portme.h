@@ -12,7 +12,11 @@
 #define MAIN_HAS_NOARGC 1
 #define MAIN_HAS_NORETURN 0
 #define COMPILER_VERSION __VERSION__
+#ifdef __riscv
+#define COMPILER_FLAGS "-O2 -mabi=ilp32"
+#else
 #define COMPILER_FLAGS "-O2 -marm"
+#endif
 #define MEM_LOCATION "RTL RAM"
 #define align_mem(x) ((void *)(((ee_ptr_int)(x)+3u)&~3u))
 typedef unsigned char ee_u8;

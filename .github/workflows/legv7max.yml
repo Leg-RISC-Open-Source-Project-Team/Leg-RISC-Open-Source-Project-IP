@@ -13,6 +13,7 @@ jobs:
     env:
       LEG_CORE: ${{ matrix.core }}
       LEG_SIM: verilator
+      LEG_RANDOM: '1'
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -24,6 +25,8 @@ jobs:
       - run: python3 verification/legv7max/run.py golden "$LEG_CORE" check
       - if: matrix.core == 'performance' || matrix.core == 'ultra'
         run: python3 verification/legv7max/lsu.py
+      - if: matrix.core == 'base'
+        run: python3 verification/legv7max/vfp.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

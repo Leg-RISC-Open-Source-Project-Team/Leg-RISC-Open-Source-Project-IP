@@ -31,14 +31,16 @@ make lockstep
 
 ### Processor families
 
+Max9, Max9Performance and Max9Ultra share a parameterized backend. Max0Plus and Max0Performance share a separate design. Max0 is independent.
+
 <details open>
 <summary><strong>Leg Radix-Max9 Series</strong>　Max9Ultra · Max9Performance · Max9</summary>
 
 | Core | Profile | Key Features | Verification Status | TRM |
 | :--- | :--- | :--- | :--- | :--- |
-| [**Max9Ultra**](./cores/radix-max9-ultra/) | Legv7Max | A32 4-wide decode · up to 6 issue<br>4-wide retirement · 64-entry ROB | QEMU 4,272/4,272 · CRC32 ✓<br>Traps **11/11** · Peak **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max9Performance**](./cores/radix-max9-performance/) | Legv7Max | A32 2-wide decode · 4 issued in tests<br>2-wide retirement · 32-entry ROB | QEMU 4,272/4,272 · CRC32 ✓<br>Traps **11/11** · Peak **2.00 IPC** | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max9**](./cores/radix-max9/) | Legv7Max | Out-of-order dual-issue + MMU | Zynq-7020 passed (1.92 IPC, Linux VMM) | [ZH](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9Ultra**](./cores/radix-max9-ultra/)<br>`Simulation Verified` | Legv7Max | A32 4-wide decode · up to 6 issue<br>4-wide retirement · 64-entry ROB | QEMU 54,156/54,156 · CRC32 ✓<br>Traps **11/11** · Peak **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9Performance**](./cores/radix-max9-performance/)<br>`Simulation Verified` | Legv7Max | A32 2-wide decode · 4 issued in tests<br>2-wide retirement · 32-entry ROB | QEMU 54,156/54,156 · CRC32 ✓<br>Traps **11/11** · Peak **2.00 IPC** | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9**](./cores/radix-max9/)<br>`Simulation Verified` · ROB 16 | Legv7Max | Out-of-order dual-issue + MMU | Original 8-entry ROB on Zynq-7020 (1.92 IPC, Linux-Ready VMM/MMU behavior tests (no full kernel boot)) | [ZH](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 </details>
 
@@ -47,9 +49,9 @@ make lockstep
 
 | Core | Profile | Key Features | Verification Status | TRM |
 | :--- | :--- | :--- | :--- | :--- |
-| [**Max0Performance**](./cores/radix-max0-performance/) | Legv7Max | Partial dual-issue + MMU + VFPv3 | QEMU A7 **26/26** · 100%<br>2 cores 1.84 IPC | [ZH](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max0Plus**](./cores/radix-max0-plus/) | Legv7Max | Single issue, 4-entry TLB | QEMU 4,272/4,272 · CRC32 ✓<br>2 cores **1.54 IPC** · XC7Z020 **38,210 LUT**¹ | [中](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max0**](./cores/radix-max0/) | Legv6Max | 1–4 core coherent SMP + MMU + VFP | Zynq-7020 passed (4-core OS 2.96 IPC) | [ZH](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max0Performance**](./cores/radix-max0-performance/)<br>`Simulation Verified` | Legv7Max | Partial dual-issue + MMU + VFPv3 | QEMU A7 **26/26** · 100%<br>2 cores 1.84 IPC | [ZH](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-performance/docs/RADIX_MAX0_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max0Plus**](./cores/radix-max0-plus/)<br>`FPGA OOC` | Legv7Max | Single issue, 4-entry TLB | QEMU 54,156/54,156 · CRC32 ✓<br>2 cores **1.54 IPC** · XC7Z020 **38,210 LUT**¹ | [中](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0-plus/docs/RADIX_MAX0_PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max0**](./cores/radix-max0/)<br>`Board Tested` | Legv6Max | 1–4 core coherent SMP + MMU + VFP | Zynq-7020 passed (4-core OS 2.96 IPC) | [ZH](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max0/docs/RADIX_MAX0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 </details>
 
@@ -58,7 +60,7 @@ make lockstep
 
 | Core | Profile | Key Features | Verification Status | TRM |
 | :--- | :--- | :--- | :--- | :--- |
-| [**RT4**](./cores/radix-rt4/) | Legv7Realtime | In-order dual-issue + TCM + FIQ | Zynq-7020 passed (CoreMark 3.92) | [ZH](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**RT4**](./cores/radix-rt4/)<br>`Board Tested` | Legv7Realtime | In-order dual-issue + TCM + FIQ | Zynq-7020 passed (CoreMark 3.92) | [ZH](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-rt4/docs/RADIX_RT4_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 </details>
 
@@ -67,9 +69,9 @@ make lockstep
 
 | Core | Profile | Key Features | Verification Status | TRM |
 | :--- | :--- | :--- | :--- | :--- |
-| [**Embedded3**](./cores/radix-embedded3/) | Legv7Embedded | 3-stage Harvard + HW divide | Zynq-7020 1/4-core passed (FreeRTOS) | [ZH](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Embedded0Plus**](./cores/radix-embedded0plus/) | Legv6Embedded | 2-stage + 1-cycle IOPORT + MPU | Zynq-7020 passed (21% LUT, dual 1.65 IPC) | [ZH](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Embedded0**](./cores/radix-embedded0/) | Legv6Embedded | 3-stage pipeline + 32-IRQ | Zynq-7020 passed (18% LUT, FreeRTOS) | [ZH](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Embedded3**](./cores/radix-embedded3/)<br>`Board Tested` | Legv7Embedded | 3-stage Harvard + HW divide | Zynq-7020 1/4-core passed (FreeRTOS) | [ZH](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded3/docs/RADIX_EMBEDDED3_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Embedded0Plus**](./cores/radix-embedded0plus/)<br>`Board Tested` | Legv6Embedded | 2-stage + 1-cycle IOPORT + MPU | Zynq-7020 passed (21% LUT, dual 1.65 IPC) | [ZH](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded0plus/docs/RADIX_EMBEDDED0PLUS_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Embedded0**](./cores/radix-embedded0/)<br>`Board Tested` | Legv6Embedded | 3-stage pipeline + 32-IRQ | Zynq-7020 passed (18% LUT, FreeRTOS) | [ZH](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-embedded0/docs/RADIX_EMBEDDED0_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 </details>
 
@@ -89,8 +91,12 @@ All three new cores compare 260 KiB byte by byte and record CRC32. Trap tests in
 
 | Max0Plus | Max9Performance | Max9Ultra |
 | ---: | ---: | ---: |
-| 308,830 | 207,697 (`armv7ve` 207,419) | 190,509 (`armv7ve` 191,728) |
+| 308,830 | 207,697 (`armv7ve` 207,419) | 190,093 (`armv7ve` 191,728) |
 
 ¹ Max0Plus area was measured before the FP pipeline change.
 
 [Changelog](CHANGELOG.md) · [Apache-2.0](LICENSE) · [Policy](PATENT_AND_TRADEMARK_POLICY.md)
+
+---
+
+People own architecture decisions, patent review and sign-off. AI assists with RTL, test vectors and documentation in three languages. Results rely on QEMU lockstep, Verilator / XSIM simulations, synthesis or board reports.

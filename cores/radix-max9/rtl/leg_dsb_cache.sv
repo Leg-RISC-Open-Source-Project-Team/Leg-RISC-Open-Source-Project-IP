@@ -5,10 +5,10 @@
 // Clean-Room Decoded Stream Buffer (DSB / uop Cache):
 //   - 2-way set-associative cache of pre-decoded leg_uop_t packets
 //     (2-wide for Max9Performance, 4-wide for Max9Ultra).
-//   - Tag includes {pc, cpsr_t, cpsr_it, carry_in} to prevent any Thumb IT or
-//     carry-dependent A32 immediate aliasing.
+//   - Unrotated immediates read the renamed carry at execution. The tag
+//     needs PC, instruction set and IT state only.
 //   - Packed per-way valid bitvector enables 1-cycle reset and 1-cycle coherent
-//     invalidation on memory writes, ISB, ICIALLU, TLB invalidation, or SMP snoops.
+//     invalidation on explicit barriers (including ISB), ICIALLU, TLB invalidation, or SMP snoops.
 //
 // SPDX-License-Identifier: Apache-2.0
 ////////////////////////////////////////////////////////////////////////////////
@@ -28,7 +28,6 @@ module leg_dsb_cache
     input  logic [31:0] lookup_pc,
     input  logic        cpsr_t,
     input  logic [7:0]  cpsr_it,
-    input  logic        carry_in,
 
     // Lookup hit result
     output logic        hit,
@@ -55,7 +54,7 @@ module leg_dsb_cache
     output logic [31:0] perf_dsb_misses
 );
     localparam int SET_W = $clog2(SETS);
-    localparam int TAG_W = (32 - 1 - SET_W) + 1 + 8 + 1; // pc[31:SET_W+1] + T + IT + Cin
+    localparam int TAG_W = (32 - 1 - SET_W) + 1 + 8; // pc[31:SET_W+1] + T + IT
 
     typedef struct packed {
         leg_uop_t    uop0;
@@ -73,7 +72,7 @@ module leg_dsb_cache
     dsb_line_t        line_mem  [0:1][0:SETS-1];
 
     wire [SET_W-1:0] idx = lookup_pc[SET_W:1];
-    wire [TAG_W-1:0] tag = {lookup_pc[31:SET_W+1], cpsr_t, cpsr_it, carry_in};
+    wire [TAG_W-1:0] tag = {lookup_pc[31:SET_W+1], cpsr_t, cpsr_it};
 
     logic hit0, hit1;
     assign hit0 = en && !inv_all && way_valid[0][idx] && (tag_mem[0][idx] == tag);

@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-int due[4], pending, peak, reads, forwards, writes, backpressure, reordered;
+int due[1<<MID_W], pending, peak, reads, forwards, writes, backpressure, reordered;
 int scenario, partial, dropped, fenced;
-logic [31:0] result[4];
+logic [31:0] result[1<<MID_W];
+logic was_stalled;
+logic [MID_W-1:0] held_id;
+logic [31:0] held_addr;
+always @(posedge clk) begin
+    if (rst_n && was_stalled && (!rd_valid || rd_id!==held_id || rd_addr!==held_addr))
+        $fatal(1,"read changed under backpressure");
+    was_stalled <= rst_n && rd_valid && !rd_ready;
+    held_id <= rd_id;
+    held_addr <= rd_addr;
+end
 always @(posedge clk) if(rst_n) begin
     if(rd_valid && !rd_ready) backpressure++;
     if(dbg_pc==32'h40000018) fenced=1;
@@ -10,7 +20,7 @@ always @(posedge clk) if(rst_n) begin
         if(scenario>=3 && reads>0 && (writes==0 || pending>0 || !fenced))
             $fatal(1,"crossed ordering boundary %0d pc=%h writes=%d pending=%d",scenario,dbg_pc,writes,pending);
         result[rd_id]=rd32(rd_addr);
-        due[rd_id]=int'(perf_cycles)+((reads==0)?60:((scenario==2)?105:16));
+        due[rd_id]=int'(perf_cycles)+((reads==0)?60:((scenario==2)?105:((scenario==0)?32:16)));
         pending++; reads++;
         if(pending>peak) peak=pending;
     end
@@ -27,8 +37,8 @@ end
 always @(negedge clk) begin
     rd_ready=(perf_cycles%3==0);
     rd_rsp_valid=0;
-    for(int i=0;i<4;i++) if(due[i]>0 && due[i]<=int'(perf_cycles)) begin
-        rd_rsp_valid=1; rd_rsp_id=2'(i); rd_rsp_data=result[i];
+    for(int i=0;i<(1<<MID_W);i++) if(due[i]>0 && due[i]<=int'(perf_cycles)) begin
+        rd_rsp_valid=1; rd_rsp_id=MID_W'(i); rd_rsp_data=result[i];
     end
 end
 task automatic setup(input int mode);
@@ -38,7 +48,7 @@ task automatic setup(input int mode);
     pending=0; peak=0; reads=0; forwards=0; writes=0; backpressure=0;
     reordered=0; dropped=0; partial=0; fenced=0;
     dut.engine.sim_wait=0;
-    for(int i=0;i<4;i++) due[i]=0;
+    for(int i=0;i<(1<<MID_W);i++) due[i]=0;
     for(int i=0;i<256;i++) ram[i]=32'heafffffe;
     ram[0]=32'he3a00101; // mov r0,#0x40000000
     ram[1]=32'he3a0102a; // mov r1,#42
@@ -64,8 +74,12 @@ task automatic execute_case;
 endtask
 initial begin
     setup(0);
+    if (MID_W==3) begin
+        for (int k=12;k>=9;k--) ram[k+4]=ram[k];
+        for (int k=0;k<4;k++) ram[9+k]=32'he5908100 + (k<<12) + 32 + 4*k;
+    end
     execute_case();
-    if(peak!=dut.engine.NM || reads!=4 || !forwards || writes!=3 || !reordered || !backpressure ||
+    if(peak!=dut.engine.NM || reads!=dut.engine.NM || !forwards || writes!=3 || !reordered || !backpressure ||
        pending!=0 || dbg_r2!==7 || dbg_r3!==32'h40000000 || ram[65]!==dbg_r3 || ram[69]!==67)
         $fatal(1,"LSU mismatch");
     setup(1);
@@ -93,6 +107,11 @@ initial begin
     for(int j=9;j<16;j++) ram[j]=32'heafffffe;
     ram[8]=32'he3a03055;
     ram[9]=32'heafffffe;
+    if (MID_W==3) begin
+        ram[3]=32'haa000007; // target word 12, seven speculative reads
+        for (int k=0;k<4;k++) ram[8+k]=32'he5908100 + (k<<12) + 32 + 4*k;
+        ram[12]=32'he3a03055;
+    end
     execute_case();
     if(dbg_r3!==85 || writes || dropped!=dut.engine.NM-1 || reads!=dut.engine.NM || pending)
         $fatal(1,"late response");

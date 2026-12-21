@@ -5,18 +5,18 @@
 在 IP 仓库根目录运行。需要 Python 3.9+、Arm GNU Embedded、QEMU system-arm 和 Vivado Simulator。工具须在 PATH 内。
 
 ```bash
-python verification/legv7max/run.py
+LEG_RANDOM=1 python verification/legv7max/run.py
 ```
 
 | 型号 | 译码上限 | 实测单周期最大发射 | 退休上限 | 1,024 条独立 ADD | 逐指令一致 |
 |---|---:|---:|---:|---:|---:|
-| Max0Plus | 1 | 1 | 1 | 1,024 拍 | 4,272 / 4,272 |
-| Max9Performance | 2 | 4 | 2 | 512 拍 | 4,272 / 4,272 |
-| Max9Ultra | 4 | 6 | 4 | 256 拍 | 4,272 / 4,272 |
+| Max0Plus | 1 | 1 | 1 | 1,024 拍 | 54,156 / 54,156 |
+| Max9Performance | 2 | 4 | 2 | 512 拍 | 54,156 / 54,156 |
+| Max9Ultra | 4 | 6 | 4 | 256 拍 | 54,156 / 54,156 |
 
 ## 如何读结果
 
-- 三款新核各运行 27 组程序，基础 Max9 另跑其中 8 组 A32 与 Thumb 回归（86 条）。QEMU `cortex-a9` 提供共同的 32 位指令参考。比较初态、每步执行地址、R0–R15、CPSR、S0–S31、FPSCR、轨迹长度与终止地址。多退休包的中间状态由 ROB 重建，末条直接读取架构状态。
+- 三款新核各跑 47 组。首发 Max9 的 16 项 ROB 版本跑其中 29 组（50,071 条）。LEG_RANDOM=1 增加 16 组固定种子的 A32 / Thumb-2 随机运算与混合宽度访存，以及进位标志循环。QEMU `cortex-a9` 提供共同的 32 位指令参考。比较初态、每步执行地址、R0–R15、CPSR、S0–S31、FPSCR、轨迹长度与终止地址。多退休包的中间状态由 ROB 重建，末条直接读取架构状态。
 - `peak` 包含 1,088 条独立加法。跳过至少 32 条预热指令后测量 1,024 条。完整程序分别耗时 1,088、547、275 拍。此处无外部访存等待，不能换算为应用性能。
 - `ports` 让乘法结果唤醒多个消费者，Ultra 同拍选出 4 条整数运算、1 条乘法和 1 条队首加载。发射计数包括推测执行。退休计数只统计提交的指令。
 - `pattern` 覆盖交替分支与循环退出。Max9Performance 记录 192 条 A32 直接分支、7 次重定向与 1 次带标签表匹配；Max9Ultra 因 4 宽推测窗口更深，记录 40 次重定向与 61 次带标签匹配。样本不足以评估通用命中率。预取按成功填充和使用缓存首字的派发包分别计数。
@@ -26,7 +26,7 @@ python verification/legv7max/run.py
 
 新的运行记录保存在 `build/` 下。仅重比已有轨迹可执行 `python verification/legv7max/run.py check`。
 
-[mix.c](mix.c) 用 Arm GCC `-O2` 编译。每种模式执行 64 轮无符号运算。Max0Plus 均为 458 拍。两款大核 A32 为 458 条 / 334 拍（1.37 IPC），Thumb-2 为 458 条 / 457 拍（1.00 IPC）。Ultra 四宽派发分别为 15/332 和 0/392，含推测包。编译器版本会影响指令选择。这是短循环，不代表 CoreMark 分数。
+[mix.c](mix.c) 用 Arm GCC `-O2` 编译。每种模式执行 64 轮无符号运算。Max0Plus 均为 458 拍。两款大核 A32 均为 458 条，Performance 用 334 拍，Ultra 用 333 拍，Thumb-2 为 458 条 / 457 拍（1.00 IPC）。Ultra 四宽派发分别为 15/332 和 0/392，含推测包。编译器版本会影响指令选择。这是短循环，不代表 CoreMark 分数。
 
 ## A32 与 Thumb 回归
 

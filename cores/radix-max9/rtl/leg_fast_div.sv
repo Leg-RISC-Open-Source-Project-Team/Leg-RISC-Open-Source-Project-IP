@@ -6,7 +6,7 @@
 // Clean-Room High-Performance 32-bit Hardware Divider (SDIV / UDIV)
 //
 // RISC-V-inspired (CVA6 serdiv + Rocket/BOOM/XiangShan Radix-4) microarchitecture:
-// - 1-cycle fast paths: div-by-0 (ARMv7 -> 0), |a| < |b| (-> 0), and all
+// - 1-cycle fast paths: div-by-0 (Legv7 -> 0), |a| < |b| (-> 0), and all
 //   power-of-2 divisors (including +/-1, INT_MIN/-1 -> INT_MIN, 2^k).
 // - CLZ leading-zero skip aligns dividend to effective quotient width
 //   (eff_bits = clz(b) - clz(a) + 1), rounded up to an even step count.
@@ -37,7 +37,7 @@ module leg_fast_div (
         logic [15:0] v16;
         logic [7:0]  v8;
         logic [3:0]  v4;
-        logic [1:0]  v2;
+        logic        top;
         n[4] = (x[31:16] == 16'd0);
         v16  = n[4] ? x[15:0] : x[31:16];
         n[3] = (v16[15:8] == 8'd0);
@@ -45,8 +45,8 @@ module leg_fast_div (
         n[2] = (v8[7:4] == 4'd0);
         v4   = n[2] ? v8[3:0] : v8[7:4];
         n[1] = (v4[3:2] == 2'd0);
-        v2   = n[1] ? v4[1:0] : v4[3:2];
-        n[0] = ~v2[1];
+        top  = n[1] ? v4[1] : v4[3];
+        n[0] = ~top;
         return n;
     endfunction
 

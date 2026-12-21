@@ -75,11 +75,11 @@ module radix_max9_ultra_core
     output logic coherent_en,
     // Optional non-faulting 256 KiB RAM read port. Return each ID once.
     output logic rd_valid,
-    output logic [1:0] rd_id,
+    output logic [2:0] rd_id,
     output logic [31:0] rd_addr,
     input logic rd_ready = 0,
     input logic rd_rsp_valid = 0,
-    input logic [1:0] rd_rsp_id = 0,
+    input logic [2:0] rd_rsp_id = 0,
     input logic [31:0] rd_rsp_data = 0,
     output logic rd_rsp_ready,
     output logic dbus_ren

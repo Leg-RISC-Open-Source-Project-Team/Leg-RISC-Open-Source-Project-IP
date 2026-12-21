@@ -8,7 +8,7 @@ module tb_mem_subsys;
     always #5 clk = ~clk;
 
     // 1. DSB Cache instance
-    logic        dsb_en, dsb_inv, dsb_fill, dsb_hit, dsb_t, dsb_cin, dsb_s1_in, dsb_s1_out;
+    logic        dsb_en, dsb_inv, dsb_fill, dsb_hit, dsb_t, dsb_s1_in, dsb_s1_out;
     logic [7:0]  dsb_it;
     logic [31:0] dsb_pc, dsb_pcs1_in, dsb_pca_in, dsb_pcs1_out, dsb_pca_out;
     leg_uop_t    dsb_u0_in, dsb_u1_in, dsb_e0_in, dsb_e1_in;
@@ -17,7 +17,7 @@ module tb_mem_subsys;
 
     leg_dsb_cache #(.SETS(16), .WIDE(1'b1)) u_dsb (
         .clk, .rst_n, .en(dsb_en), .inv_all(dsb_inv),
-        .lookup_pc(dsb_pc), .cpsr_t(dsb_t), .cpsr_it(dsb_it), .carry_in(dsb_cin),
+        .lookup_pc(dsb_pc), .cpsr_t(dsb_t), .cpsr_it(dsb_it),
         .hit(dsb_hit), .out_uop0(dsb_u0_out), .out_uop1(dsb_u1_out),
         .out_extra0(dsb_e0_out), .out_extra1(dsb_e1_out),
         .out_pc_slot1(dsb_pcs1_out), .out_pc_after_s1(dsb_pca_out), .out_slot1_valid(dsb_s1_out),
@@ -64,7 +64,7 @@ module tb_mem_subsys;
     );
 
     initial begin
-        dsb_en = 1; dsb_inv = 0; dsb_fill = 0; dsb_pc = 0; dsb_t = 0; dsb_it = 0; dsb_cin = 0;
+        dsb_en = 1; dsb_inv = 0; dsb_fill = 0; dsb_pc = 0; dsb_t = 0; dsb_it = 0;
         dsb_u0_in = '0; dsb_u1_in = '0; dsb_e0_in = '0; dsb_e1_in = '0;
         dsb_pcs1_in = 0; dsb_pca_in = 0; dsb_s1_in = 1;
 
@@ -82,7 +82,7 @@ module tb_mem_subsys;
 
         // ---- Test 1: DSB Cache ----
         @(negedge clk);
-        dsb_pc = 32'h4000_0100; dsb_cin = 1'b0;
+        dsb_pc = 32'h4000_0100;
         dsb_u0_in.valid = 1; dsb_u0_in.pc = 32'h4000_0100; dsb_u0_in.imm32 = 32'h1234;
         dsb_u1_in.valid = 1; dsb_u1_in.pc = 32'h4000_0104; dsb_u1_in.imm32 = 32'h5678;
         dsb_pcs1_in = 32'h4000_0104; dsb_pca_in = 32'h4000_0108;
@@ -91,10 +91,12 @@ module tb_mem_subsys;
         #1;
         if (!dsb_hit || dsb_u0_out.imm32 !== 32'h1234 || dsb_u1_out.imm32 !== 32'h5678)
             $fatal(1, "DSB hit mismatch");
-        // Different carry_in must NOT alias
-        dsb_cin = 1'b1; #1;
-        if (dsb_hit) $fatal(1, "DSB carry_in alias");
-        dsb_cin = 1'b0; #1;
+        dsb_it = 8'h18; #1;
+        if (dsb_hit) $fatal(1, "DSB IT alias");
+        dsb_it = 0; dsb_t = 1; #1;
+        if (dsb_hit) $fatal(1, "DSB ISA alias");
+        dsb_t = 0; #1;
+        if (!dsb_hit) $fatal(1, "DSB tag restore");
         // Invalidate must clear immediately
         dsb_inv = 1; @(posedge clk); @(negedge clk); dsb_inv = 0; #1;
         if (dsb_hit) $fatal(1, "DSB inv_all failed");

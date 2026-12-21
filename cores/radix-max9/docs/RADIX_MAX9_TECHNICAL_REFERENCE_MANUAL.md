@@ -14,7 +14,7 @@
 ## 目录
 
 1. [架构概述与净室乱序微架构专利合规](#1-架构概述与净室乱序微架构专利合规)
-2. [乱序双发射超标量管线（Tomasulo RAT + 8 项双退休 ROB）](#2-乱序双发射超标量管线tomasulo-rat--8-项双退休-rob)
+2. [乱序双发射超标量管线（Tomasulo RAT + 16 项双退休 ROB）](#2-乱序双发射超标量管线tomasulo-rat--16-项双退休-rob)
 3. [8 特权模式程序员模型与 32 寄存器 `VFPv3-D16` 浮点引擎](#3-8-特权模式程序员模型与-32-寄存器-vfpv3-d16-浮点引擎)
 4. [CP15 系统控制与 `VMSAv7` 二级硬件 MMU 寄存器手册](#4-cp15-系统控制与-vmsav7-二级硬件-mmu-寄存器手册)
 5. [二级硬件页表遍历器（PTW）、`COW` 与惰性浮点切换](#5-二级硬件页表遍历器ptwcow-与惰性浮点切换)
@@ -36,7 +36,7 @@
 | :--- | :--- |
 | **前端与分支预测** | 64-bit/拍物理/虚拟取指 + 1993 McFarling `gshare` PHT & BTB 零气泡循环预测 + 双路 `A32`/`T32` 并行译码 |
 | **寄存器重命名** | 双路 **Tomasulo 重命名表（RAT）**：覆盖当前模式 16 个整数 GPR (`rat_tag`)、32 个单精度浮点寄存器 (`vrat_tag`) 与条件标志位 (`frat_tag`)，含同拍双指令对内依赖前递 |
-| **重排序与退休** | **8 项 Smith-Pleszkun 环形重排序缓冲（ROB）**，支持**每拍按序双退休（2-Wide In-Order Commit）**，精确恢复分支误预测与 Data/Prefetch Abort |
+| **重排序与退休** | **16 项 Smith-Pleszkun 环形重排序缓冲（ROB）**，支持**每拍按序双退休（2-Wide In-Order Commit）**，精确恢复分支误预测与 Data/Prefetch Abort |
 | **4 并发执行管道** | **Pipe 0 (`CDB0`)**：1 拍乱序快速整数/分支 ALU 0；**Pipe 1 (`CDB1`)**：1 拍乱序快速整数 ALU 1；**Pipe 2 (`CDB2`)**：流水线 32/64b 乘除与 **IEEE-754 `VFPv3-D16`**；**Pipe 3 (`LSU`)**：L1 D$ + **二级硬件 `VMSAv7` MMU/PTW** |
 | **理论 / 实测 IPC** | 理论峰值 **`2.000 IPC`** · **Mizar Z7 物理硅片 JTAG 实测算子持续 `1.918 IPC` (`257 inst / 134 cyc`)** |
 | **特权模式** | 8 种模式：`USR`, `SYS`, `SVC`, `IRQ`, `FIQ`, `ABT`, `UND`, **`MON` (`0x16` 初代 `SMC`)**，完整支持 `SRS`/`RFE` 与 `LDM^`/`STM^` |
@@ -55,7 +55,7 @@
 
 ---
 
-## 2. 乱序双发射超标量管线（Tomasulo RAT + 8 项双退休 ROB）
+## 2. 乱序双发射超标量管线（Tomasulo RAT + 16 项双退休 ROB）
 
 ```mermaid
 flowchart LR
@@ -69,7 +69,7 @@ flowchart LR
     end
 
     subgraph OOO["3. 乱序发射与 4 并发执行管道 (IS/EX)"]
-        RAT --> ROB["8 项环形 ROB<br/>(操作数捕获 + CDB 监听)"]
+        RAT --> ROB["16 项环形 ROB<br/>(操作数捕获 + CDB 监听)"]
         ROB --> P0["Pipe 0 (CDB0)<br/>乱序整数/分支 ALU 0"]
         ROB --> P1["Pipe 1 (CDB1)<br/>乱序整数 ALU 1"]
         ROB --> P2["Pipe 2 (CDB2)<br/>32/64b MUL/DIV + VFPv3-D16"]

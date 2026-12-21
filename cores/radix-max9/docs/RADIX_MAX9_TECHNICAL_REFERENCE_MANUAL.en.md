@@ -12,7 +12,7 @@
 **`Radix-Max9`** is the flagship **32-bit 2-wide out-of-order superscalar application processor IP core** of the **`Leg Radix`** family, written in 100% vendor-neutral **IEEE 1800-2012 SystemVerilog** and paired with a complete **Zynq-7020 `S_AXI_HP0` (64 MB DDR3) Linux SoC** (`cores/radix-max9/linux_soc/`).
 
 - **Frontend & Branch Prediction**: 64-bit fetch + 1993 McFarling `gshare` PHT & BTB + dual `A32`/`T32` variable-length decoders (`PATENT_EPOCH = 2026` static quarantine).
-- **Tomasulo Renaming & 2-Wide Commit ROB**: 3-domain Register Alias Tables (16-entry integer `RAT`, 32-entry single-precision `VRAT`, condition-flag `FRAT`) feeding an **8-entry Smith-Pleszkun Reorder Buffer (ROB)** with **2-wide in-order retirement (`2.000` Peak IPC)** and zero-cycle-`MOV`-free execution (compliant with `US10528355B2` & `US11194577B2` red-lines).
+- **Tomasulo Renaming & 2-Wide Commit ROB**: 3-domain Register Alias Tables (16-entry integer `RAT`, 32-entry single-precision `VRAT`, condition-flag `FRAT`) feeding a **16-entry Smith-Pleszkun Reorder Buffer (ROB)** with **2-wide in-order retirement (`2.000` Peak IPC)** and zero-cycle-`MOV`-free execution (compliant with `US10528355B2` & `US11194577B2` red-lines).
 - **4 Concurrent Execution Pipes**:
   - `Pipe 0 (CDB0)` & `Pipe 1 (CDB1)`: Dual 1-cycle out-of-order integer/branch ALUs;
   - `Pipe 2 (CDB2)`: 32/64-bit multiplier/divider & **32-register IEEE-754 `VFPv3-D16` FPU** (with `FPEXC.EN` lazy context-switching trap to `MODE_UND` + `VLDM`/`VSTM`);

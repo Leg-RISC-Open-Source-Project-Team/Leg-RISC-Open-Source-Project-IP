@@ -13,7 +13,7 @@ module tb_fast_div;
     logic        busy, done;
     logic [31:0] quot_out, rem_out;
 
-    always #5 clk = ~clk;
+    always #5 clk <= ~clk;
 
     leg_fast_div dut (
         .clk       (clk),

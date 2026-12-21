@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 `ifdef BENCH_OOO
-int due[4], count_reads, count_full, count_partial, count_killed;
-logic [31:0] sampled[4];
+int due[1<<MID_W], count_reads, count_full, count_partial, count_killed;
+logic [31:0] sampled[1<<MID_W];
 always @(posedge clk) if(rst_n) begin
     if(rd_valid && rd_ready) begin
         if(due[rd_id]!=0) $fatal(1,"read ID reuse");
         sampled[rd_id]=rd32(rd_addr);
-        due[rd_id]=int'(perf_cycles)+3+int'(rd_id);
+        due[rd_id]=int'(perf_cycles)+3+(count_reads%4);
         count_reads++;
     end
     if(rd_rsp_valid && rd_rsp_ready) begin
@@ -19,8 +19,8 @@ end
 always @(negedge clk) begin
     rd_ready=1;
     rd_rsp_valid=0;
-    for(int i=0;i<4;i++) if(due[i]>0 && due[i]<=int'(perf_cycles)) begin
-        rd_rsp_valid=1; rd_rsp_id=2'(i); rd_rsp_data=sampled[i];
+    for(int i=0;i<(1<<MID_W);i++) if(due[i]>0 && due[i]<=int'(perf_cycles)) begin
+        rd_rsp_valid=1; rd_rsp_id=MID_W'(i); rd_rsp_data=sampled[i];
     end
 end
 `endif
@@ -62,6 +62,12 @@ initial begin
             $display("END %0d %0d",elapsed,retired);
         end
     end
+    if ($test$plusargs("DHRY")) begin
+        if (start_cycle==0 || elapsed<=0 || ram['hffc0]!==3 || ram['hffc1]!==1)
+            $fatal(1,"Dhrystone validation failed");
+        $display("DHRYSTONE PASS cycles=%0d inst=%0d runs=%0d",elapsed,retired,ram['hffc2]);
+        $finish;
+    end else begin
     $display("CRC %h %h %h %h %h",ram['hffc1],ram['hffc2],ram['hffc3],ram['hffc4],ram['hffc5]);
     if(start_cycle==0 || elapsed<=0 || ram['hffc0]!==3 || ram['hffc1]!==32'he9f5 ||
         ram['hffc2]!==32'he714 || ram['hffc3]!==32'h1fd7 || ram['hffc4]!==32'h8e3a ||
@@ -70,6 +76,9 @@ initial begin
     $display("LSU reads=%0d full=%0d partial=%0d killed=%0d",count_reads,count_full,count_partial,count_killed);
 `endif
 `ifdef BIG_CORE
+    $display("PRESSURE rob=%0d mshr=%0d sb=%0d iq=%0d stop=%0d",
+             dut.engine.rob_full,dut.engine.mshr_full,dut.engine.sb_full,
+             dut.engine.iq_bank_full,dut.engine.lsu_stop_cycles);
     $display("TELEMETRY br=%0d redir=%0d tag=%0d loop=%0d sc=%0d ras_push=%0d ras_pop=%0d dsb_hit=%0d dsb_miss=%0d",
              dut.engine.branches, dut.engine.redirects, dut.engine.tagged_hits,
              dut.engine.perf_loop_overrides, dut.engine.perf_sc_overrides,
@@ -78,4 +87,5 @@ initial begin
 `endif
     $display("COREMARK PASS cycles=%0d inst=%0d",elapsed,retired);
     $finish;
+    end
 end

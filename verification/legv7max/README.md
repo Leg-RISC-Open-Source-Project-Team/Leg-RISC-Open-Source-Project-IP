@@ -11,12 +11,12 @@ LEG_RANDOM=1 python verification/legv7max/run.py
 | 型号 | 译码上限 | 实测单周期最大发射 | 退休上限 | 1,024 条独立 ADD | 逐指令一致 |
 |---|---:|---:|---:|---:|---:|
 | Max0Plus | 1 | 1 | 1 | 1,024 拍 | 54,156 / 54,156 |
-| Max9Performance | 2 | 4 | 2 | 512 拍 | 54,247 / 54,247 |
-| Max9Ultra | 4 | 6 | 4 | 256 拍 | 54,247 / 54,247 |
+| Max9Performance | 2 | 4 | 2 | 512 拍 | 54,287 / 54,287 |
+| Max9Ultra | 4 | 6 | 4 | 256 拍 | 54,287 / 54,287 |
 
 ## 如何读结果
 
-- Max9Performance / Max9Ultra 各跑 50 组（含 `fp64`/`fp64_flags`/`fp64_mem`，54,247 条）；Max0Plus 跑其中 47 组（54,156 条）；首发 Max9 的 16 项 ROB 版本跑其中 32 组（50,162 条）。LEG_RANDOM=1 增加 16 组固定种子的 A32 / Thumb-2 随机运算与混合宽度访存，以及进位标志循环。QEMU `cortex-a9` 提供共同的 32 位指令参考。比较初态、每步执行地址、R0–R15、CPSR、S0–S31、FPSCR、轨迹长度与终止地址。多退休包的中间状态由 ROB 重建，末条直接读取架构状态。
+- Max9Performance / Max9Ultra 各跑 51 组（含 `fp64`/`fp64_flags`/`fp64_mem`/`fp64_alias`，54,287 条）；Max0Plus 跑其中 47 组（54,156 条）；首发 Max9 的 16 项 ROB 版本跑其中 33 组（50,202 条）。LEG_RANDOM=1 增加 16 组固定种子的 A32 / Thumb-2 随机运算与混合宽度访存，以及进位标志循环。QEMU `cortex-a9` 提供共同的 32 位指令参考。比较初态、每步执行地址、R0–R15、CPSR、S0–S31、FPSCR、轨迹长度与终止地址。多退休包的中间状态由 ROB 重建，末条直接读取架构状态。
 - `peak` 包含 1,088 条独立加法。跳过至少 32 条预热指令后测量 1,024 条。完整程序分别耗时 1,088、547、275 拍。此处无外部访存等待，不能换算为应用性能。
 - `ports` 让乘法结果唤醒多个消费者，Ultra 同拍选出 4 条整数运算、1 条乘法和 1 条队首加载。发射计数包括推测执行。退休计数只统计提交的指令。
 - `pattern` 覆盖交替分支与循环退出。Max9Performance 记录 192 条 A32 直接分支、7 次重定向与 1 次带标签表匹配；Max9Ultra 因 4 宽推测窗口更深，记录 40 次重定向与 61 次带标签匹配。样本不足以评估通用命中率。预取按成功填充和使用缓存首字的派发包分别计数。
@@ -36,7 +36,7 @@ LEG_RANDOM=1 python verification/legv7max/run.py
 | v7_pair · v7_stack | LDRD / STRD 双字及基址写回、VMSR / VMRS、VABS、VPUSH / VPOP 与 SP |
 | v7_ext · v7_mac | 扩展与旋转、REV16、REVSH、RBIT、MLS、UMLAL、SMLAL |
 | v7_dsp · v7_it | SMULxy、SMLAxy 与粘滞 Q 位，Thumb IT 后的条件 BX |
-| fp64 · fp64_flags · fp64_mem | 完整 IEEE-754 VFPv3-D16（FP32/FP64 算术、VDIV/VSQRT、VCVT/VCVTR、4 种舍入模式与 5 位粘滞 FPSCR、CP11 VLDR/VSTR/VLDM/VSTM/VPUSH/VPOP） |
+| fp64 · fp64_flags · fp64_mem · fp64_alias | 完整 IEEE-754 VFPv3-D16（FP32/FP64 乱序算术、旁路 Radix-16 VDIV/VSQRT、VCVT/VCVTR、4 种舍入模式与 5 位粘滞 FPSCR、CP11 VLDR/VSTR/VLDM/VSTM/VPUSH/VPOP，以及 8 字节 `[addr, addr+7]` 跨宽度 Store-Load 别名与未就绪基址严格阻塞验证） |
 
 ## ROB 与异常
 

@@ -215,7 +215,7 @@ module leg_vfp_fpu import leg_fp::*; (
                         r.bits=encode(dbl,neg,0,0);
                         complete(r);
                     end else begin
-                        left<=56; digits<=0;
+                        left<=dbl ? 6'd56 : 6'd28; digits<=0;
                         if (cmd==DIV) begin
                             rem_q<={11'd0,x.m} << (x.m<y.m);
                             exponent<=$signed(x.e)-$signed(y.e)-14'(x.m<y.m);
@@ -267,10 +267,9 @@ module leg_vfp_fpu import leg_fp::*; (
             end
             ACCUM: complete(arithmetic(cmd inside {MLS,NMLA} ? SUB : ADD,dbl,dn,fz,mode,x,y,0));
             ITERATE: begin
-                // Two restoring steps per clock. Square root consumes two input
-                // bits per binary digit, division consumes one quotient bit.
+                // Four restoring steps per clock (Radix-16): 14 cycles FP64, 7 cycles FP32.
                 v=rem_q; w=digits;
-                for (int k=0;k<2;k++) begin
+                for (int k=0;k<4;k++) begin
                     if (cmd==DIV) trial={11'd0,y.m};
                     else begin
                         v=(v<<2) | 64'(radicand[111-2*k -: 2]);
@@ -280,12 +279,12 @@ module leg_vfp_fpu import leg_fp::*; (
                     if (v>=trial) v=v-trial;
                     if (cmd==DIV) v=v<<1;
                 end
-                digits<=w; rem_q<=v; radicand<=radicand<<4;
-                left<=left-2;
-                if (left==2) state<=FINISH;
+                digits<=w; rem_q<=v; radicand<=radicand<<8;
+                left<=left-4;
+                if (left==4) state<=FINISH;
             end
             FINISH: complete(rounded(dbl,cmd==DIV && (x.sign^y.sign),int'($signed(exponent)),
-                digits | 64'(rem_q!=0),mode,fz));
+                (dbl ? digits : (digits<<28)) | 64'(rem_q!=0),mode,fz));
             default: state<=IDLE;
         endcase
     end

@@ -38,9 +38,9 @@ Max9, Max9Performance and Max9Ultra share a parameterized backend. Max0Plus and 
 
 | Core | Profile | Key Features | Verification Status | TRM |
 | :--- | :--- | :--- | :--- | :--- |
-| [**Max9Ultra**](./cores/radix-max9-ultra/)<br>`Simulation Verified` | Legv7Max | A32 4-wide decode · up to 6 issue<br>4-wide retirement · 64-entry ROB · IEEE-754 VFPv3-D16 | QEMU 54,247/54,247 · CRC32 ✓<br>Traps **11/11** · Peak **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max9Performance**](./cores/radix-max9-performance/)<br>`Simulation Verified` | Legv7Max | A32 2-wide decode · 4 issued in tests<br>2-wide retirement · 32-entry ROB · IEEE-754 VFPv3-D16 | QEMU 54,247/54,247 · CRC32 ✓<br>Traps **11/11** · Peak **2.00 IPC** | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max9**](./cores/radix-max9/)<br>`Simulation Verified` · ROB 16 | Legv7Max | Out-of-order dual-issue + MMU + IEEE-754 VFPv3-D16 | QEMU 50,162/50,162; Original 8-entry ROB on Zynq-7020 (1.92 IPC, Linux-Ready VMM/MMU behavior tests (no full kernel boot)) | [ZH](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9Ultra**](./cores/radix-max9-ultra/)<br>`Simulation Verified` | Legv7Max | A32 4-wide decode · up to 6 issue<br>4-wide retirement · 64-entry ROB · IEEE-754 VFPv3-D16 | QEMU 54,287/54,287 · CRC32 ✓<br>Traps **11/11** · Peak **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9Performance**](./cores/radix-max9-performance/)<br>`Simulation Verified` | Legv7Max | A32 2-wide decode · 4 issued in tests<br>2-wide retirement · 32-entry ROB · IEEE-754 VFPv3-D16 | QEMU 54,287/54,287 · CRC32 ✓<br>Traps **11/11** · Peak **2.00 IPC** | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9**](./cores/radix-max9/)<br>`Simulation Verified` · ROB 16 | Legv7Max | Out-of-order dual-issue + MMU + IEEE-754 VFPv3-D16 | QEMU 50,202/50,202; Original 8-entry ROB on Zynq-7020 (1.92 IPC, Linux-Ready VMM/MMU behavior tests (no full kernel boot)) | [ZH](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 </details>
 
@@ -91,7 +91,7 @@ All three new cores compare 260 KiB byte by byte and record CRC32. Trap tests in
 
 | Max0Plus | Max9Performance | Max9Ultra |
 | ---: | ---: | ---: |
-| 308,830 | 207,697 (`armv7ve` 207,419) | 190,093 (`armv7ve` 191,728) |
+| 308,830 | 206,467 (`LEG_SYNC=1` 226,990) | 186,669 (`LEG_SYNC=1` 220,212) |
 
 ¹ Max0Plus area was measured before the FP pipeline change.
 

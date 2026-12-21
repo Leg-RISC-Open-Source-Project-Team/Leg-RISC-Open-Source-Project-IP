@@ -36,9 +36,9 @@ for name, (repo, sha) in pins.items():
 src = work / "coremark"
 version = subprocess.check_output([args.cc, "-dumpfullversion"],text=True).strip()
 print("GCC",version,"comparison eligible" if version.startswith("14.") else "build check only")
-for isa in ("rv32im","rv32im_zba_zbb"):
+for isa in ("rv32im","rv32im_zba_zbb","rv32imc_zba_zbb"):
     subprocess.run([args.cc, "-march="+isa, "-mabi=ilp32", "-O2", "-ffreestanding",
-        "-nostdlib", "-DITERATIONS=1", "-DPERFORMANCE_RUN=1", "-I"+str(here.parent),
+        "-nostdlib", "-Wl,--build-id=none", "-DITERATIONS=1", "-DPERFORMANCE_RUN=1", "-I"+str(here.parent),
         "-I"+str(src), "-T"+str(here.parent/"link.ld"), here/"start.S",
         *(src/("core_"+name+".c") for name in ("main","util","list_join","state","matrix")),
         here.parent/"port.c", "-lgcc", "-o", work/(isa+".elf")], check=True)

@@ -34,7 +34,7 @@ def verilate(files, bench, core, defines=()):
     compiler=shutil.which("verilator-cli") or "verilator"
     version=subprocess.check_output([compiler,"--version"],text=True)
     # 5.006 must statically unroll the ROB wakeup loop before NBA lowering.
-    extra=["--unroll-stmts","100000"] if "5.006" in version else []
+    extra=["--unroll-stmts","400000"] if "5.006" in version else []
     run(compiler,"--binary","--timing","-j","2","--unroll-count","1024",*extra,
         "-I"+str(root),"-DLEG_LSU_WAIT","-Wno-fatal","-Wno-lint","-Wno-BLKANDNBLK","-Wno-UNOPTFLAT",
         "--Mdir","obj_"+core,"--top-module",bench,
@@ -76,6 +76,50 @@ def compile_rtl(core, benchmark=False, lsu=False, divide=False):
 
 # All cases start in ARM state. Terminate at a known address, never by prefix matching.
 cases = {
+    "fp64_alias": """movw r0,#0x9000
+movt r0,#0x4000
+movw r4,#0x3344
+movt r4,#0x1122
+movw r5,#0x7788
+movt r5,#0x5566
+str r4,[r0,#0]
+str r5,[r0,#4]
+str r4,[r0,#8]
+str r5,[r0,#12]
+vldr d0,1f
+vldr d1,2f
+vstr d1,[r0,#16]
+vdiv.f64 d3,d0,d1
+vstr d3,[r0,#0]
+vldr d4,[r0,#16]
+ldr r1,[r0,#4]
+ldrb r2,[r0,#5]
+ldrh r3,[r0,#6]
+vldr d5,[r0,#4]
+mul r6,r4,r5
+strb r6,[r0,#5]
+vldr d6,[r0,#0]
+mul r7,r6,r5
+strh r7,[r0,#6]
+vldr d7,[r0,#0]
+mov r9,#2
+mov r10,#2
+mul r8,r9,r10
+add r8,r0,r8
+movw r11,#0xbeef
+movt r11,#0xdead
+str r11,[r8]
+vldr d8,[r0,#0]
+vmov r2,r3,d5
+vmov r4,r5,d6
+vmov r6,r7,d7
+vmov r8,r9,d8
+b 3f
+.align 3
+1: .double 3.141592653589793
+2: .double 2.718281828459045
+.align 2
+3: nop""",
     "fp64_mem": """movw sp,#0x8000
 movt sp,#0x4000
 vldr d0,1f

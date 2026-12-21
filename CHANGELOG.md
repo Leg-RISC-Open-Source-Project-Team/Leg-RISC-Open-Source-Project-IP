@@ -4,6 +4,18 @@
 
 ---
 
+## [`Leg2026-27`] — 2026-12-21
+
+- **Max9 全系双精度浮点（FP64）全乱序流水线、旁路 Radix-16 除/开方与 8 字节内存地址消歧**：
+  - [`common/legv7/leg_vfp_fpu.sv`](./common/legv7/leg_vfp_fpu.sv)：`VDIV`/`VSQRT` 迭代核心升级为 **Radix-16 恢复余数（4 bits/cycle）**，FP64 迭代周期 `28 → 14` 拍、FP32 `28 → 7` 拍，独立 `vfp.py` **25,624/25,624** 0-ULP 与 5 位粘滞标志全过；
+  - [`cores/radix-max9/rtl/max9_core.sv`](./cores/radix-max9/rtl/max9_core.sv)：新增 `vrat_hi[0:31]` 64 位寄存器别名重命名、FP32/FP64 统一 3 拍全流水线加/乘/乘加通道（`CDB2`）、独立旁路 `VDIV`/`VSQRT` 通道（`CDB4`）、无条件 `VLDR.64`/`VSTR.64` 投机 2 拍读取与双槽 Store Buffer 入队、Ultra 4 宽浮点派发/退休，以及 `select_mem` 8 项 Store 地址消歧（严格按完整 8 字节 `[addr, addr+7]` 判冲突，且任意地址未就绪的更老 Store 严格 `stop=1` 阻塞）；
+  - **实测双精度 `nbody` 全面提速且 0-ULP 逐位一致**：`Max9 (16 ROB)` `1,883,095 → 909,410`（**2.07×**，0.284 IPC）、`Max9Performance (32 ROB)` `1,872,626 → 312,336`（**6.00×**，0.827 IPC）、`Max9Ultra (64 ROB)` `1,872,624 → 252,086`（**7.43×**，**1.024 IPC**）；
+  - **CoreMark 同步进一步提速**：零等待 `Max9Performance` `207,697 → 206,467`（**4.843 CM/MHz**）、`Max9Ultra` `190,093 → 186,669`（**5.357 CM/MHz**）；1 拍同步 SRAM（`LEG_SYNC=1`）`229,769 → 226,990`（**4.405 CM/MHz**）、`226,762 → 220,212`（**4.541 CM/MHz**）；`LEG_OOO=1` `402,465` / `397,577` 零回退；
+  - **严格正确性回归**：新增定向跨宽度/未就绪基址锁步用例 `fp64_alias`（`VSTR.64`/`VLDR.64`/`STRB`/`STRH`/`LDR`/`LDRB`/`LDRH` + 延迟基址 `MUL -> STR`），全系 QEMU 锁步升至 **54,287/54,287**（Perf/Ultra）与 **50,202/50,202**（Max9 16-ROB），`LEG_SYNC=1` 与 9/9 `ultra.NANO` SMP 全部通过；
+- **同口径开源 RISC-V（OpenHW CVA6）CoreMark 实测对照**：
+  - 在 [`verification/legv7max/benchmark/rv_ref/`](./verification/legv7max/benchmark/rv_ref/) 补齐 OBI 1.6 1 拍同步 SRAM 测试台 `tb_cva6_obi.sv` 与自动化脚本 `sim_cva6.py`（支持 Verilator / XSIM）；
+  - 同一份 CoreMark `96a71e47`（GCC 14.2 `-O2`，1 拍同步 SRAM，5/5 CRC）下，实测 `OpenHW CVA6@bc70d82d`：`cv32a60x` 1 宽 `403,903`（`rv32im`）/ `395,539`（`rv32im_zba_zbb`）/ `367,395`（`rv32imc_zba_zbb`）；`profile_perf32_obi` 2 宽 `271,513`（`3.683 CM/MHz`）/ `267,293`（`3.741 CM/MHz`）/ `250,169`（`3.997 CM/MHz`）；附诚实 Fmax/面积口径说明。
+
 ## [`Leg2026-26`] — 2026-12-21
 
 - **完整 IEEE-754 `VFPv3-D16` 共享浮点单元（[`common/legv7/leg_vfp_fpu.sv`](./common/legv7/leg_vfp_fpu.sv)）正式接入 Max9 全系（`Max9` / `Max9Performance` / `Max9Ultra`）**：

@@ -35,8 +35,8 @@ if os.getenv("LEG_STRICT")=="1":
     ooo = os.getenv("LEG_OOO")=="1"
     if os.getenv("LEG_SYNC")=="1" or "reuse" in sys.argv or (ooo and core=="plus"):
         raise ValueError("Strict comparisons require a fresh default or tagged-read build")
-    baseline = ({"performance":402465,"ultra":399255} if ooo else
-                {"plus":308830,"performance":207697,"ultra":190509})[core]
+    baseline = ({"performance":402465,"ultra":397577} if ooo else
+                {"plus":308830,"performance":206467,"ultra":186669})[core]
     if retired != 295635 or cycles<=0 or cycles>baseline:
         raise RuntimeError(f"{core} regression: {retired} instructions, {cycles} cycles vs {baseline}")
     print("Strict comparison passed", core, cycles, baseline)

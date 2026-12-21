@@ -38,9 +38,9 @@ Max9、Max9Performance、Max9Ultra は同じバックエンドを共有します
 
 | コア名 | アーキテクチャ | 主な特徴 | 検証状況 | マニュアル |
 | :--- | :--- | :--- | :--- | :--- |
-| [**Max9Ultra**](./cores/radix-max9-ultra/)<br>`Simulation Verified` | Legv7Max | A32 4 命令デコード · 最大 6 命令発行<br>4 命令リタイア · ROB 64 項目 · IEEE-754 VFPv3-D16 | QEMU 54,247/54,247 · CRC32 ✓<br>例外 **11/11** · ピーク **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max9Performance**](./cores/radix-max9-performance/)<br>`Simulation Verified` | Legv7Max | A32 2 命令デコード · 実測 4 命令発行<br>2 命令リタイア · ROB 32 項目 · IEEE-754 VFPv3-D16 | QEMU 54,247/54,247 · CRC32 ✓<br>例外 **11/11** · ピーク **2.00 IPC** | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
-| [**Max9**](./cores/radix-max9/)<br>`Simulation Verified` · ROB 16 | Legv7Max | 順不同 2 発行 + MMU + IEEE-754 VFPv3-D16 | QEMU 50,162/50,162；初版 8 エントリ ROB での実機結果（1.92 IPC, Linux-Ready VMM/MMU 動作検証（カーネル全体の起動は未検証）） | [中](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9Ultra**](./cores/radix-max9-ultra/)<br>`Simulation Verified` | Legv7Max | A32 4 命令デコード · 最大 6 命令発行<br>4 命令リタイア · ROB 64 項目 · IEEE-754 VFPv3-D16 | QEMU 54,287/54,287 · CRC32 ✓<br>例外 **11/11** · ピーク **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9Performance**](./cores/radix-max9-performance/)<br>`Simulation Verified` | Legv7Max | A32 2 命令デコード · 実測 4 命令発行<br>2 命令リタイア · ROB 32 項目 · IEEE-754 VFPv3-D16 | QEMU 54,287/54,287 · CRC32 ✓<br>例外 **11/11** · ピーク **2.00 IPC** | [中](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-performance/docs/RADIX_MAX9_PERFORMANCE_TECHNICAL_REFERENCE_MANUAL.ja.md) |
+| [**Max9**](./cores/radix-max9/)<br>`Simulation Verified` · ROB 16 | Legv7Max | 順不同 2 発行 + MMU + IEEE-754 VFPv3-D16 | QEMU 50,202/50,202；初版 8 エントリ ROB での実機結果（1.92 IPC, Linux-Ready VMM/MMU 動作検証（カーネル全体の起動は未検証）） | [中](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9/docs/RADIX_MAX9_TECHNICAL_REFERENCE_MANUAL.ja.md) |
 
 </details>
 
@@ -91,7 +91,7 @@ Max9、Max9Performance、Max9Ultra は同じバックエンドを共有します
 
 | Max0Plus | Max9Performance | Max9Ultra |
 | ---: | ---: | ---: |
-| 308,830 | 207,697（`armv7ve` 207,419） | 190,093（`armv7ve` 191,728） |
+| 308,830 | 206,467（`LEG_SYNC=1` 226,990） | 186,669（`LEG_SYNC=1` 220,212） |
 
 ¹ Max0Plus の面積は浮動小数点パイプライン変更前の単体合成値です。
 

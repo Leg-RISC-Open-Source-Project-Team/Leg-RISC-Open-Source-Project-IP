@@ -180,8 +180,9 @@ module tb_performance;
     task automatic run_one(input logic [31:0] halt_pc, input int max_steps);
         int step, guard;
         logic [31:0] packet_pc[0:3], packet_res[0:3], packet_hi[0:3], packet_seq[0:3];
-        logic [3:0]  packet_rd[0:3], packet_nzcv[0:3];
-        logic        packet_q[0:3], packet_cpass[0:3];
+        logic [3:0]  packet_rd[0:3], packet_nzcv[0:3], packet_fpscr_nzcv[0:3];
+        logic [4:0]  packet_fp_exc[0:3];
+        logic        packet_q[0:3], packet_cpass[0:3], packet_vfp_wr[0:3], packet_vfp_wr64[0:3], packet_fpscr_wr[0:3];
         leg_uop_t    packet_uop[0:3];
         logic [31:0] prev_ir, pc0, pc1, mid_psr, cur_psr;
         logic [31:0] mid_r [0:15];
@@ -218,9 +219,14 @@ module tb_performance;
                     packet_res[k]   = `ENGINE.rob[idx].res_lo;
                     packet_hi[k]    = `ENGINE.rob[idx].res_hi;
                     packet_seq[k]   = `ENGINE.rob[idx].seq_pc;
-                    packet_nzcv[k]  = `ENGINE.rob[idx].res_nzcv;
-                    packet_q[k]     = `ENGINE.rob[idx].res_q;
-                    packet_cpass[k] = `ENGINE.rob[idx].cond_pass;
+                    packet_nzcv[k]       = `ENGINE.rob[idx].res_nzcv;
+                    packet_q[k]          = `ENGINE.rob[idx].res_q;
+                    packet_cpass[k]      = `ENGINE.rob[idx].cond_pass;
+                    packet_vfp_wr[k]     = `ENGINE.rob[idx].vfp_wr;
+                    packet_vfp_wr64[k]   = `ENGINE.rob[idx].vfp_wr64;
+                    packet_fp_exc[k]     = `ENGINE.rob[idx].fp_exc;
+                    packet_fpscr_wr[k]   = `ENGINE.rob[idx].fpscr_wr;
+                    packet_fpscr_nzcv[k] = `ENGINE.rob[idx].res_fpscr_nzcv;
                 end
                 h0 = `ENGINE.rob_head;
                 h1 = `ENGINE.rob_head + TAG_W'(1);
@@ -243,7 +249,12 @@ module tb_performance;
                             mid_r[hu0.rn] = `ENGINE.rob[h0].res_hi;
                         if (hu0.rd_write && hu0.rd < 4'd15) mid_r[hu0.rd] = `ENGINE.rob[h0].res_lo;
                         if (hu0.uclass == UOP_MULL && hu0.ra < 4'd15) mid_r[hu0.ra] = `ENGINE.rob[h0].res_hi;
-                        if (`ENGINE.rob[h0].vfp_wr) mid_s[hu0.vfp_vd] = `ENGINE.rob[h0].res_lo;
+                        if (`ENGINE.rob[h0].vfp_wr64) begin
+                            mid_s[{hu0.vfp_vd[4:1], 1'b0}] = `ENGINE.rob[h0].res_lo;
+                            mid_s[{hu0.vfp_vd[4:1], 1'b1}] = `ENGINE.rob[h0].res_hi;
+                        end else if (`ENGINE.rob[h0].vfp_wr) begin
+                            mid_s[hu0.vfp_vd] = `ENGINE.rob[h0].res_lo;
+                        end
                         mid_f[4:0] |= `ENGINE.rob[h0].fp_exc;
                         if (`ENGINE.rob[h0].fpscr_wr) mid_f[31:28] = `ENGINE.rob[h0].res_fpscr_nzcv;
                         if (hu0.set_flags && !(hu0.rd_write && hu0.rd == 4'd15)) m_nzcv = `ENGINE.rob[h0].res_nzcv;
@@ -272,9 +283,13 @@ module tb_performance;
                 // Use the real architectural snapshot for the final instruction.
                 begin
                     logic [31:0] wr[0:15];
+                    logic [31:0] ws[0:31];
+                    logic [31:0] wf;
                     logic [3:0]  w_nzcv;
                     logic        w_q;
                     for (int i = 0; i < 15; i++) wr[i] = cur_r[i];
+                    for (int i = 0; i < 32; i++) ws[i] = cur_s[i];
+                    wf     = cur_f;
                     w_nzcv = cur_psr[31:28];
                     w_q    = cur_psr[27];
                     for (int k = 0; k < width - 1; k++) begin
@@ -287,13 +302,21 @@ module tb_performance;
                                 wr[pk.rn] = packet_hi[k];
                             if (pk.rd_write && pk.rd < 4'd15) wr[pk.rd] = packet_res[k];
                             if (pk.uclass == UOP_MULL && pk.ra < 4'd15) wr[pk.ra] = packet_hi[k];
+                            if (packet_vfp_wr64[k]) begin
+                                ws[{pk.vfp_vd[4:1], 1'b0}] = packet_res[k];
+                                ws[{pk.vfp_vd[4:1], 1'b1}] = packet_hi[k];
+                            end else if (packet_vfp_wr[k]) begin
+                                ws[pk.vfp_vd] = packet_res[k];
+                            end
+                            wf[4:0] |= packet_fp_exc[k];
+                            if (packet_fpscr_wr[k]) wf[31:28] = packet_fpscr_nzcv[k];
                             if (pk.set_flags && !(pk.rd_write && pk.rd == 4'd15)) w_nzcv = packet_nzcv[k];
                             if (pk.uclass == UOP_MISC || (pk.uclass == UOP_MUL && pk.sub_op == 4)) w_q |= packet_q[k];
                         end
                         wr[15] = packet_seq[k];
                         w_psr  = {w_nzcv, w_q, cur_psr[26:0]};
                         step++;
-                        rec(step, packet_pc[k], wr, w_psr, mid_s, mid_f, k + 1);
+                        rec(step, packet_pc[k], wr, w_psr, ws, wf, k + 1);
                     end
                 end
                 sample(cur_r,cur_psr,cur_s,cur_f);

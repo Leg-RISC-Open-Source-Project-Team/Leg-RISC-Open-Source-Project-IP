@@ -17,7 +17,7 @@
 
 ## 实测 IPC 与 QEMU 锁步（Vivado XSIM + QEMU Cortex-A9）
 
-全部 47 组、**54,156 / 54,156 条指令**逐条比对零差异通过（完整数据见 [results.json](../../../verification/legv7max/results.json)）：
+全部 50 组、**54,247 / 54,247 条指令**逐条比对零差异通过（完整数据见 [results.json](../../../verification/legv7max/results.json)）：
 
 | 基准用例 | 指令数 | 周期数 | 实测 IPC | 最高退休宽 | 最高同拍发射 |
 | :--- | ---: | ---: | ---: | ---: | ---: |

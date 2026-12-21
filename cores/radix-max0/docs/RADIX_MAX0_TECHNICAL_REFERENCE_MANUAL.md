@@ -1,7 +1,7 @@
 # Radix-Max0（1–4 核硬件缓存一致 SMP 集群）技术参考手册（TRM）
 
 > **工作组**：`Leg RISC Open Source Project`  
-> **架构代际**：`Leg v6` / `Legv6SMP`（`ARM11 MPCore` 形态，基于 `Leg v7` 向下兼容微架构设计）  
+> **架构代际**：`Leg v6` / `Legv6Max`（`ARM11 MPCore` 形态，基于 `Leg v7` 向下兼容微架构设计）  
 > **核心模块**：`radix_max0_core.sv` · `radix_max0_a32_decoder.sv` · `radix_max0_cluster.sv`  
 > **版本标签**：`Leg2026-9`（`Apache-2.0`）
 

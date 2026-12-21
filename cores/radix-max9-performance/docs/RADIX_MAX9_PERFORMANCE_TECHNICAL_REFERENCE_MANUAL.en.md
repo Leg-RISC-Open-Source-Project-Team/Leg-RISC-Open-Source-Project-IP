@@ -17,7 +17,7 @@ Lean 2-wide out-of-order **Legv7Max** performance core (`max9_core.sv` with `PER
 
 ## Measured IPC & QEMU Lockstep (XSIM + QEMU Cortex-A9)
 
-All 47 suites (**54,156 / 54,156 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):
+All 50 suites (**54,247 / 54,247 instructions**) matched QEMU zero-diff ([results.json](../../../verification/legv7max/results.json)):
 
 | Benchmark | Insts | Cycles | Measured IPC | Max Retire | Max Issue |
 | :--- | ---: | ---: | ---: | ---: | ---: |

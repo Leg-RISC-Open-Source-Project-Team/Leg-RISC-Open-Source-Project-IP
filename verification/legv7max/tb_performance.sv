@@ -244,6 +244,7 @@ module tb_performance;
                         if (hu0.rd_write && hu0.rd < 4'd15) mid_r[hu0.rd] = `ENGINE.rob[h0].res_lo;
                         if (hu0.uclass == UOP_MULL && hu0.ra < 4'd15) mid_r[hu0.ra] = `ENGINE.rob[h0].res_hi;
                         if (`ENGINE.rob[h0].vfp_wr) mid_s[hu0.vfp_vd] = `ENGINE.rob[h0].res_lo;
+                        mid_f[4:0] |= `ENGINE.rob[h0].fp_exc;
                         if (`ENGINE.rob[h0].fpscr_wr) mid_f[31:28] = `ENGINE.rob[h0].res_fpscr_nzcv;
                         if (hu0.set_flags && !(hu0.rd_write && hu0.rd == 4'd15)) m_nzcv = `ENGINE.rob[h0].res_nzcv;
                         if (hu0.uclass==UOP_MISC || (hu0.uclass==UOP_MUL && hu0.sub_op==4))

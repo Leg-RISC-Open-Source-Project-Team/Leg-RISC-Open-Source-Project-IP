@@ -32,7 +32,7 @@ initial begin
     for(int i=0;i<1024;i++) vec_ram[i]=0;
     $readmemh(image,ram);
 `ifdef BIG_CORE
-    dut.engine.sim_wait=0;
+    `ENGINE.sim_wait=0;
 `endif
     repeat(4) @(negedge clk);
     rst_n=1;
@@ -42,9 +42,9 @@ initial begin
         guard++;
         if(last_pc==dbg_pc) idle++; else idle=0;
 `ifdef BIG_CORE
-        if(idle==500) $display("HEAD %h count=%d busy=%d issue=%d ready=%d operands=%b%b%b%b",dut.engine.rob_head,dut.engine.rob_count,
-            dut.engine.rob[dut.engine.rob_head].busy,dut.engine.rob[dut.engine.rob_head].issued,dut.engine.rob[dut.engine.rob_head].ready,
-            dut.engine.rob[dut.engine.rob_head].rn_rdy,dut.engine.rob[dut.engine.rob_head].rm_rdy,dut.engine.rob[dut.engine.rob_head].ra_rdy,dut.engine.rob[dut.engine.rob_head].flg_rdy);
+        if(idle==500) $display("HEAD %h count=%d busy=%d issue=%d ready=%d operands=%b%b%b%b",`ENGINE.rob_head,`ENGINE.rob_count,
+            `ENGINE.rob[`ENGINE.rob_head].busy,`ENGINE.rob[`ENGINE.rob_head].issued,`ENGINE.rob[`ENGINE.rob_head].ready,
+            `ENGINE.rob[`ENGINE.rob_head].rn_rdy,`ENGINE.rob[`ENGINE.rob_head].rm_rdy,`ENGINE.rob[`ENGINE.rob_head].ra_rdy,`ENGINE.rob[`ENGINE.rob_head].flg_rdy);
 `endif
         if(idle>500 || dbg_pc[31:18]!=14'h1000)
             $fatal(1,"stuck pc=%h previous=%h cycle=%0d",dbg_pc,last_pc,guard);
@@ -67,6 +67,13 @@ initial begin
             $fatal(1,"Dhrystone validation failed");
         $display("DHRYSTONE PASS cycles=%0d inst=%0d runs=%0d",elapsed,retired,ram['hffc2]);
         $finish;
+    end else if ($test$plusargs("NBODY")) begin
+        if (start_cycle==0 || elapsed<=0 || ram['hffc0]!==3)
+            $fatal(1,"N-Body validation failed");
+        $display("NBODY ENERGY e0=%08h%08h e1=%08h%08h fpscr=%08h",
+                 ram['hffc2],ram['hffc1],ram['hffc4],ram['hffc3],ram['hffc5]);
+        $display("NBODY PASS cycles=%0d inst=%0d steps=%0d",elapsed,retired,ram['hffc6]);
+        $finish;
     end else begin
     $display("CRC %h %h %h %h %h",ram['hffc1],ram['hffc2],ram['hffc3],ram['hffc4],ram['hffc5]);
     if(start_cycle==0 || elapsed<=0 || ram['hffc0]!==3 || ram['hffc1]!==32'he9f5 ||
@@ -77,13 +84,13 @@ initial begin
 `endif
 `ifdef BIG_CORE
     $display("PRESSURE rob=%0d mshr=%0d sb=%0d iq=%0d stop=%0d",
-             dut.engine.rob_full,dut.engine.mshr_full,dut.engine.sb_full,
-             dut.engine.iq_bank_full,dut.engine.lsu_stop_cycles);
+             `ENGINE.rob_full,`ENGINE.mshr_full,`ENGINE.sb_full,
+             `ENGINE.iq_bank_full,`ENGINE.lsu_stop_cycles);
     $display("TELEMETRY br=%0d redir=%0d tag=%0d loop=%0d sc=%0d ras_push=%0d ras_pop=%0d dsb_hit=%0d dsb_miss=%0d",
-             dut.engine.branches, dut.engine.redirects, dut.engine.tagged_hits,
-             dut.engine.perf_loop_overrides, dut.engine.perf_sc_overrides,
-             dut.engine.perf_ras_pushes, dut.engine.perf_ras_pops,
-             dut.engine.perf_dsb_hits, dut.engine.perf_dsb_misses);
+             `ENGINE.branches, `ENGINE.redirects, `ENGINE.tagged_hits,
+             `ENGINE.perf_loop_overrides, `ENGINE.perf_sc_overrides,
+             `ENGINE.perf_ras_pushes, `ENGINE.perf_ras_pops,
+             `ENGINE.perf_dsb_hits, `ENGINE.perf_dsb_misses);
 `endif
     $display("COREMARK PASS cycles=%0d inst=%0d",elapsed,retired);
     $finish;

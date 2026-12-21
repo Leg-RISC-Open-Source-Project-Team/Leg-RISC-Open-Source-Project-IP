@@ -12,7 +12,8 @@ foreach f {pkg alu_shifter a32_decoder t32_decoder} {
     lappend files $root/cores/$cpu/rtl/legv7_${f}.sv
 }
 if {$big} {
-    foreach f {legv7_vfp_unit leg_fast_div leg_bp_tagescl leg_dsb_cache leg_mmu_tlb leg_cache_hier max9_core} {
+    lappend files $root/common/legv7/leg_vfp_fpu.sv
+    foreach f {leg_fast_div leg_bp_tagescl leg_dsb_cache leg_mmu_tlb leg_cache_hier max9_core} {
         lappend files $root/cores/$cpu/rtl/${f}.sv
     }
     set top radix_max9_${model}_core

@@ -42,6 +42,7 @@ package legv7_pkg;
         UOP_BARRIER   = 5'd17, // DMB, DSB, ISB, CLREX, WFI, WFE, SEV
         UOP_CP15      = 5'd18, // MCR / MRC p15
         UOP_VFP       = 5'd19, // VFPv3-D16 CP10 (US6282634B1 expired 2018)
+        FP_EXT        = 5'd21, // Serialized D16 and scalar extension
         UOP_DUAL_MEM  = 5'd20  // LDRD / STRD (rd = Rt, ra = Rt2), cracked into 2 word micro-steps
     } uop_class_e;
 

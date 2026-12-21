@@ -81,6 +81,18 @@ git -C ../dhry checkout 0ddff533cc9052c524990d5ace4560372053314b
 python verification/legv7max/benchmark/dhry.py ../dhry ultra
 ```
 
+### 硬浮点双精度 N-Body（`VFPv3-D16`）
+
+Arm GCC 14.2.1，A32，`-O2 -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fno-math-errno`（静态含 116 条 VFP 指令、0 处软浮点 `__aeabi_d*` 调用），标准 5 天体太阳系双精度积分 500 步（计时区 258,263 条指令）。三核初/末轨道能量与 IEEE-754 双精度参考 **0-ULP 逐位一致**（`e0=0xbfc5a441459acc23`，`e1=0xbfc5a27f56d24110`，`FPSCR=0x00000010`）。
+
+| Max9 (16 ROB) | Max9Performance | Max9Ultra |
+| ---: | ---: | ---: |
+| 1,883,095（0.137 IPC） | 1,872,626（0.138 IPC） | 1,872,624（0.138 IPC） |
+
+```sh
+python verification/legv7max/benchmark/nbody.py ultra
+```
+
 [RISC-V 对照镜像](rv_ref/) · 外部源码按提交拉取，尚无同口径 RTL 跑分。
 
 ## 硬件除法（`leg_fast_div`）与脏环境实测

@@ -46,7 +46,9 @@ def compile_rtl(core, benchmark=False, lsu=False, divide=False):
     shared = cpu if big else "radix-embedded3"
     base = (root.parents[1]/"cores").as_posix()+"/"
     files = [base+shared+"/rtl/legv7_"+n+".sv" for n in ("pkg","alu_shifter","a32_decoder","t32_decoder")]
-    modules = ["legv7_vfp_unit","leg_fast_div","leg_bp_tagescl","leg_dsb_cache","leg_mmu_tlb","leg_cache_hier","max9_core"] if big else [
+    if big:
+        files.append(str(root.parents[1]/"common/legv7/leg_vfp_fpu.sv"))
+    modules = ["leg_fast_div","leg_bp_tagescl","leg_dsb_cache","leg_mmu_tlb","leg_cache_hier","max9_core"] if big else [
         "radix_max0_perf_vfp","radix_max0_perf_dual_decoder","radix_max0_perf_core"]
     files.extend(base+cpu+"/rtl/"+n+".sv" for n in modules)
     top = "radix-max9-performance" if big else "radix-max0-plus"
@@ -74,6 +76,107 @@ def compile_rtl(core, benchmark=False, lsu=False, divide=False):
 
 # All cases start in ARM state. Terminate at a known address, never by prefix matching.
 cases = {
+    "fp64_mem": """movw sp,#0x8000
+movt sp,#0x4000
+vldr d0,1f
+vldr d1,2f
+vadd.f64 d2,d0,d1
+vstr d2,[sp,#-16]
+vldr d3,[sp,#-16]
+vpush {d0-d3}
+vpop {d4-d7}
+vstmia sp,{d4-d7}
+vldmia sp,{d8-d11}
+cmp r0,r0
+vaddne.f64 d8,d8,d9
+vaddeq.f64 d10,d10,d11
+vmov r2,r3,d8
+vmov r4,r5,d10
+adr r0,3f
+add r0,r0,#1
+bx r0
+.align 3
+1: .double 3.141592653589793
+2: .double 2.718281828459045
+.thumb
+.align 2
+3: vldr d12,4f
+vpush {d12}
+vpop {d13}
+vmov r6,r7,d13
+b 5f
+.align 3
+4: .double -1.618033988749895
+.align 2
+5: nop""",
+    "fp64_flags": """movw r0,#0xffff
+movt r0,#0x7f7f
+vmov s0,r0
+vmov.f32 s1,#2.0
+vmul.f32 s2,s0,s1
+vmrs r2,fpscr
+mov r0,#1
+vmov s3,r0
+vadd.f32 s4,s1,s3
+vmov.f32 s5,#0.5
+vmul.f32 s6,s3,s5
+vsub.f32 s7,s2,s2
+vmrs r3,fpscr
+mov r0,#0x400000
+vmsr fpscr,r0
+vadd.f32 s4,s1,s3
+vmov r4,s4
+vmrs r5,fpscr
+mov r1,#0
+vmov s0,r1
+vdiv.f32 s2,s1,s0
+vmrs r6,fpscr
+vmov.f64 d10,#2.0
+vmov.f64 d11,#3.0
+vmul.f64 d12,d10,d11
+vmla.f64 d12,d11,d11
+vmls.f64 d12,d10,d10
+vsub.f64 d13,d12,d11
+vabs.f64 d14,d13
+vmov.f64 d15,d14
+vmov r7,r8,d15
+""",
+    "fp64": """mov r0,#0
+movw r1,#0
+movt r1,#0x4000
+vmov d0,r0,r1
+vmov r2,r3,d0
+vmov.f64 d1,#1.5
+vadd.f64 d2,d0,d1
+vdiv.f64 d3,d2,d1
+vsqrt.f64 d4,d3
+vmov.f64 d5,#-2.0
+vnmla.f64 d5,d4,d3
+vneg.f64 d6,d5
+vcmp.f64 d6,d4
+vmrs r4,fpscr
+vcvt.f32.f64 s17,d1
+vcvtr.u32.f64 s18,d3
+vcvt.s32.f64 s19,d2
+vcvt.f64.s32 d10,s18
+vcvt.f32.u32 s23,s19
+vcvt.f64.f32 d12,s17
+vmov.f32 s5,#-2.0
+vnmls.f32 s2,s3,s1
+vnmul.f32 s2,s3,s1
+vdiv.f32 s0,s1,s5
+vsqrt.f32 s1,s5
+vcmpe.f32 s1,#0
+vmrs r5,fpscr
+vmov r6,r7,d12
+adr r0,1f
+add r0,r0,#1
+bx r0
+.thumb
+1: vmov.f64 d15,#4.0
+vsqrt.f64 d14,d15
+vmov r8,r9,d14
+nop""",
     "v7_fpscr": """movw r0,#0x15
 movt r0,#0x01c0
 vmsr fpscr,r0
@@ -266,7 +369,7 @@ def simulate(core):
     manifest = json.loads(Path("manifest.json").read_text())
     with open("cases.txt","w") as f:
         for name,halt in manifest.items():
-            if core=="base" and not name.startswith(("v7_", "rand_", "carry_loop", "thumb")):
+            if (core=="base" and not name.startswith(("v7_", "rand_", "carry_loop", "thumb", "fp64"))) or (core=="plus" and name.startswith("fp64")):
                 continue
             if core=="plus":
                 print(name,end=" ",file=f)

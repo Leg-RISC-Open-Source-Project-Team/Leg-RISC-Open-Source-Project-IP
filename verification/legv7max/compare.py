@@ -36,7 +36,7 @@ def check(cases, selected=None):
             stress[core]=stats
         results = {}
         for name in cases:
-            if core=="base" and not name.startswith(("v7_", "rand_", "carry_loop", "thumb")):
+            if (core=="base" and not name.startswith(("v7_", "rand_", "carry_loop", "thumb", "fp64"))) or (core=="plus" and name.startswith("fp64")):
                 continue
             golden = read(name+".gold")
             if name.startswith("rand_") and len(golden)-1 != (3086 if "_a32_" in name else 3089):

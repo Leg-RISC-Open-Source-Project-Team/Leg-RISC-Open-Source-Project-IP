@@ -4,6 +4,18 @@
 
 ---
 
+## [`Leg2026-26`] — 2026-12-21
+
+- **完整 IEEE-754 `VFPv3-D16` 共享浮点单元（[`common/legv7/leg_vfp_fpu.sv`](./common/legv7/leg_vfp_fpu.sv)）正式接入 Max9 全系（`Max9` / `Max9Performance` / `Max9Ultra`）**：
+  - 统一 `16×64-bit` 寄存器堆（`D0..D15` 与 `S0..S31` 物理别名对齐），全面替换旧版 `legv7_vfp_unit.sv`；
+  - 完整支持 FP32 / FP64 算术（`VADD`/`VSUB`/`VMUL`/`VNMUL`、非融合两步舍入 `VMLA`/`VMLS`/`VNMLA`/`VNMLS`、可冲刷迭代 `VDIV`/`VSQRT`、`VCMP`/`VCMPE`/`VABS`/`VNEG`/`VMOV`（含 `#imm8` 与 `GPR ↔ D`）、`VCVT`/`VCVTR`）、4 种 IEEE-754 舍入模式、`FPSCR.DN`/`FZ` 与 5 位粘滞异常标志（`IOC`/`DZC`/`OFC`/`UFC`/`IXC`），同时隔离 2036 融合 `VFMA.F32/F64`；
+  - 补齐 CP11 双精度访存（`VLDR.64`/`VSTR.64`/`VLDM.64`/`VSTM.64`/`VPUSH.64`/`VPOP.64`）及 Thumb `VLDR` 的 `Align(PC, 4)`；
+  - 新增标准硬浮点双精度 5 天体基准 [`nbody.py`](./verification/legv7max/benchmark/nbody.py)（`-mfpu=vfpv3-d16 -mfloat-abi=hard`，0 处软浮点调用，258,263 条指令），三核初/末能量均 **0-ULP 逐位一致**（`base` 1,883,095 / `performance` 1,872,626 / `ultra` 1,872,624 拍）；
+- **Max9 首发版 16 项 ROB、Ultra 8 笔在途读、停顿遥测与 5 万+ 步随机锁步封板**：
+  - 首发 `Max9` 扩至 16 项 ROB；`Max9Ultra` 扩至 3-bit `rd_id` / 8 项 MSHR（定向压力实测满 8 笔在途读）；新增 `rob_full`/`mshr_full`/`sb_full`/`iq_bank_full`/`lsu_stop_cycles` 计数；
+  - 完整 `FPSCR` 采样 + `fp64`/`fp64_flags`/`fp64_mem` + 16 组 A32/Thumb-2 随机流锁步全部通过（`Max9Performance`/`Max9Ultra` **54,247/54,247**、`Max0Plus` **54,156/54,156**、`Max9` **50,162/50,162**）；
+  - 补齐 `Dhrystone 2.1`（100 轮：`58,104` / `46,857` / `43,717` 拍）与 `rv_ref/` RISC-V 对照脚本；`LEG_STRICT=1` CoreMark 零等待（`207,697` / `190,093` 拍）与 `LEG_OOO=1`（`402,465` / `397,577` 拍）零回退通过。
+
 ## [`Leg2026-25`] — 2026-12-20
 
 - **Max9Performance / Max9Ultra 乱序核心三阶段 IPC 大幅提升（`cores/radix-max9/rtl/max9_core.sv`）**：

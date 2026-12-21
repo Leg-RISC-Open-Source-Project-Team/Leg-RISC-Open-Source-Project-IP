@@ -67,8 +67,8 @@ module legv7_a32_decoder
             uop.quarantined = 1'b1;
             uop.illegal     = 1'b1;
         end
-        else if ((instr & 32'h0FB00F50) == 32'h0EA00A00 && PATENT_EPOCH < 2036) begin
-            // VFMA.F32 / VFMS.F32 (VFPv4 Single-Pass FMA US9696964B2 - quarantined until 2036)
+        else if ((instr & 32'h0FB00E50) == 32'h0EA00A00 && PATENT_EPOCH < 2036) begin
+            // VFMA/VFMS (.F32/.F64) (VFPv4 Single-Pass FMA US9696964B2 - quarantined until 2036)
             uop.quarantined = 1'b1;
             uop.illegal     = 1'b1;
         end
@@ -84,23 +84,35 @@ module legv7_a32_decoder
             uop.sub_op = 4'd0; // SVC
             uop.imm32  = {8'd0, instr[23:0]};
         end
-        // 5. Coprocessor / VFPv3-D16 (110x / 1110)
-        else if (instr[27:25] == 3'b110 && instr[11:8] == 4'hA && ALLOW_VFP) begin
+        // 5. Coprocessor / VFPv3-D16 (110x / 1110, CP10=F32 & CP11=F64)
+        else if (instr[27:25] == 3'b110 && (instr[11:8] == 4'hA || instr[11:8] == 4'hB) && ALLOW_VFP) begin
+            logic is_dp;
+            is_dp       = (instr[11:8] == 4'hB);
             uop.rn      = instr[19:16];
-            uop.vfp_vd  = {instr[15:12], instr[22]};
-            uop.use_imm = 1;
+            uop.vfp_vd  = is_dp ? {instr[15:12], 1'b0} : {instr[15:12], instr[22]};
+            uop.use_imm = 1'b1;
             uop.mem_add = instr[23];
             uop.imm32   = {22'd0, instr[7:0], 2'b00};
             if (instr[24] && !instr[21]) begin
-                uop.uclass = UOP_VFP;
-                uop.vfp_op = instr[20] ? VFP_LDR_32 : VFP_STR_32;
+                if (is_dp) begin
+                    // VLDR.64 / VSTR.64 (2 consecutive words via MEM_MULTI)
+                    uop.uclass  = UOP_MULTI_MEM;
+                    uop.sub_op  = {3'b110, instr[20]};
+                    uop.mem_pre = 1'b1;
+                    uop.mem_wb  = 1'b0;
+                    uop.illegal = instr[22];
+                end else begin
+                    uop.uclass = UOP_VFP;
+                    uop.vfp_op = instr[20] ? VFP_LDR_32 : VFP_STR_32;
+                end
             end else if (instr[24]!=instr[23] && (!instr[24] || instr[21])) begin
-                // VLDM/VSTM IA or DB. Count is in single-precision words.
+                // VLDM/VSTM/VPUSH/VPOP IA or DB. Count is in 32-bit words (even for CP11 D-regs).
                 uop.uclass = UOP_MULTI_MEM;
                 uop.sub_op = {3'b010,instr[20]};
                 uop.mem_pre = instr[24];
                 uop.mem_wb = instr[21];
                 uop.illegal = uop.rn==15 || instr[7:0]==0 ||
+                              (is_dp && (instr[22] || instr[0])) ||
                               ({4'd0,uop.vfp_vd}+{1'b0,instr[7:0]})>32;
             end else uop.illegal = 1;
         end

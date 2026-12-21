@@ -36,6 +36,8 @@ Max9、Max9Performance、Max9Ultra は同じバックエンドを共有します
 <details open>
 <summary><strong>Leg Radix-Max9 Series</strong>　Max9Ultra · Max9Performance · Max9</summary>
 
+![Leg Radix-Max9 Series Microarchitecture](./assets/max9_architecture.png)
+
 | コア名 | アーキテクチャ | 主な特徴 | 検証状況 | マニュアル |
 | :--- | :--- | :--- | :--- | :--- |
 | [**Max9Ultra**](./cores/radix-max9-ultra/)<br>`Simulation Verified` | Legv7Max | A32 4 命令デコード · 最大 6 命令発行<br>4 命令リタイア · ROB 64 項目 · IEEE-754 VFPv3-D16 | QEMU 54,287/54,287 · CRC32 ✓<br>例外 **11/11** · ピーク **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |

@@ -36,6 +36,8 @@ Max9, Max9Performance and Max9Ultra share a parameterized backend. Max0Plus and 
 <details open>
 <summary><strong>Leg Radix-Max9 Series</strong>　Max9Ultra · Max9Performance · Max9</summary>
 
+![Leg Radix-Max9 Series Microarchitecture](./assets/max9_architecture.png)
+
 | Core | Profile | Key Features | Verification Status | TRM |
 | :--- | :--- | :--- | :--- | :--- |
 | [**Max9Ultra**](./cores/radix-max9-ultra/)<br>`Simulation Verified` | Legv7Max | A32 4-wide decode · up to 6 issue<br>4-wide retirement · 64-entry ROB · IEEE-754 VFPv3-D16 | QEMU 54,287/54,287 · CRC32 ✓<br>Traps **11/11** · Peak **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |

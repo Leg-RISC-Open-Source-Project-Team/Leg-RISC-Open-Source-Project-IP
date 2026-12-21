@@ -36,6 +36,8 @@ Max9、Max9Performance 和 Max9Ultra 共用参数化后端。Max0Plus 与 Max0Pe
 <details open>
 <summary><strong>Leg Radix-Max9 Series</strong>　Max9Ultra · Max9Performance · Max9</summary>
 
+![Leg Radix-Max9 Series Microarchitecture](./assets/max9_architecture.png)
+
 | 代号 | 架构定位 | 核心特点 | 验证状态 | 技术手册 |
 | :--- | :--- | :--- | :--- | :--- |
 | [**Max9Ultra**](./cores/radix-max9-ultra/)<br>`Simulation Verified` | Legv7Max | A32 4 宽解码 · 最多 6 发射<br>4 宽退休 · 64 项 ROB · IEEE-754 VFPv3-D16 | QEMU 54,287/54,287 · CRC32 ✓<br>异常 **11/11** · 峰值 **4.00 IPC** | [中](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.md) · [EN](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.en.md) · [JA](./cores/radix-max9-ultra/docs/RADIX_MAX9_ULTRA_TECHNICAL_REFERENCE_MANUAL.ja.md) |
